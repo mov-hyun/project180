@@ -27,13 +27,14 @@ const current=()=>aggregate(ev,[shop],getState(),now,true).rows[0];
 beforeEach(()=>actions.reset());
 
 test("손익분기와 손실, 영업비 변경, 반올림과 입력 경계",()=>{
-  assert.deepEqual(economics(BASE,4),{minimum:4,target:4,expected:2,net:0,oneLess:-6000});
-  const high={...BASE,extra:20000};
+  const OLD={...BASE,turnout:50,goal:0};
+  assert.deepEqual(economics(OLD,4),{minimum:4,target:4,expected:2,net:0,oneLess:-6000});
+  const high={...OLD,extra:20000};
   assert.equal(economics(high,4).net,-8000);
   assert.equal(economics(high,7).minimum,7);
   assert.equal(economics(high,7).net,1000);
-  assert.equal(economics({...BASE,goal:6000},6).target,6);
-  for(const turnout of [0,101,NaN])assert.equal(economics({...BASE,turnout},4),null);
+  assert.equal(economics({...OLD,goal:6000},6).target,6);
+  for(const turnout of [0,101,NaN])assert.equal(economics({...OLD,turnout},4),null);
 });
 test("비교군의 분모·방문 수 검증과 방문율 차이",()=>{
   assert.equal(compareGroups(2500,100,2500,50).extra,50);

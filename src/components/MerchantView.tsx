@@ -1,7 +1,7 @@
 "use client";
 import Weather from "./Weather";
 import { ShopStrategy, ShiftPlan, ClosingLog } from "./ShopStrategy";
-import { BASE, economics } from "@/lib/strategy";
+import { BASE, afterFee, economics } from "@/lib/strategy";
 import { venueOf, district, demoId } from "@/lib/venue";
 import { defaultEvent } from "@/lib/event";
 import Link from "next/link";
@@ -282,7 +282,7 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
         <form id="prepare" onSubmit={submit} className="mt-4 lg:mt-0">
           {st.guide?.eventId===ev.id && st.guide?.shopId===shop.id && !editing && canPrepare && <div className="mb-3 rounded-2xl bg-tint p-3">
             <p className="mb-2 text-[13px] font-bold text-ink-2">{shop.name} · {minP?minP+"명 선택":"조건 없이"} · {manual&&minP?"직접 확인":"자동 확정"}</p>
-            <p className="mb-2 text-[13px] text-ink-2">연장 비용 {model.extra.toLocaleString("ko-KR")}원 가정 · 손익분기 {economics(model,minP)?.minimum??"–"}명</p>
+            <p className="mb-2 text-[13px] text-ink-2">{minP}명이 선주문하면 연장 비용 {model.extra.toLocaleString("ko-KR")}원과 수수료를 빼고 {(economics(afterFee(model),minP)?.net??0).toLocaleString("ko-KR")}원이 남아요</p>
             <button type="submit" disabled={!economics(model,minP)} className="btn btn-primary w-full">이 조건으로 {untilLabel(until)}까지 등록 →</button>
           </div>}
           <ShopStrategy model={model} people={minP} onChange={setModel} onApply={setMinP}/>
@@ -375,7 +375,7 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
             {row.waiting && <p className="notice">{chosen?"일행 "+(chosen.people??1)+"명 한 팀이에요. 이 팀이 취소하면 선택이 0명으로 줄어요.":""} 영업을 확정하면 선택이 줄어도 안내한 마감 시각은 유지해요.</p>}
             {row.waiting && <button className="btn btn-primary mt-3 w-full" type="button" onClick={()=>actions.confirm(ev.id,shop.id)}>{untilLabel(row.extendedUntil)}까지 영업 확정하기</button>}
             {row.confirmed && row.need>0 && <p className="notice">취소로 {row.need}명이 부족해요. 안내한 마감은 유지하고 준비량을 조절하세요.</p>}
-            {row.local && !row.closed && <ShiftPlan model={saved?.model??BASE} row={row} st={st} eventId={ev.id}/>}
+            {row.local && !row.closed && <ShiftPlan model={saved?.model??BASE} row={row} st={st} eventId={ev.id} inflow={score ? Math.round(score.value-(score.usual??0)) : undefined}/>}
             {row.local && !row.closed && <Link className="btn btn-primary mt-3 w-full" href={chosen && row.confirmed && !chosen.visitedAt ? `/visit?s=${shop.id}&e=${ev.id}` : chosen?.visitedAt ? "/report" : "/audience"} onClick={()=>actions.set({eventId:ev.id,shopId:shop.id,dong:shop.dong,guide:{eventId:ev.id,shopId:shop.id}})}>{chosen?.visitedAt?"우리 가게 실적 보기":chosen && row.confirmed?"QR 방문 확인하기":"관객 화면에서 우리 가게 보기"} →</Link>}
             {saved && <ClosingLog key={ev.id+shop.id+String(saved.closing!==undefined)} reg={saved}/>}
             {row.local && <Link className="subaction" href="/policy">선주문 수수료 계산 →</Link>}

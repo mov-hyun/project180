@@ -2,7 +2,8 @@
 export type Assumptions = {
   spend: number; margin: number; turnout: number; extra: number; goal: number;
 };
-export const BASE: Assumptions = { spend: 10000, margin: 60, turnout: 50, extra: 12000, goal: 0 };
+// 선결제 선주문이라 고른 손님은 온다고 본다(방문율 100%). 기준 인원은 본전이 아니라 남길 돈으로 잡는다.
+export const BASE: Assumptions = { spend: 10000, margin: 60, turnout: 100, extra: 12000, goal: 10000 };
 export function economics(model: Assumptions, people: number) {
   const { spend, margin, turnout, extra, goal } = model;
   const valid = [spend, margin, turnout, extra, goal, people].every(Number.isFinite) &&
@@ -17,6 +18,8 @@ export function economics(model: Assumptions, people: number) {
     oneLess: Math.round(Math.max(0, people * turnout / 100 - 1) * contribution - extra),
   };
 }
+/** 선주문 수수료를 낸 뒤 기준으로 손익을 본다. */
+export const afterFee = (m: Assumptions): Assumptions => ({ ...m, margin: Math.max(1, m.margin - FEE) });
 export function compareGroups(a: number, av: number, b: number, bv: number) {
   if (![a, av, b, bv].every(x => Number.isSafeInteger(x) && x >= 0) || !a || !b || av > a || bv > b) return null;
   const diff = av / a - bv / b;

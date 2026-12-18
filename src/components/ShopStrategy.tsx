@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { BASE, FEE, economics, won, closingNet, type Assumptions } from "@/lib/strategy";
+import { BASE, FEE, afterFee, economics, won, closingNet, type Assumptions } from "@/lib/strategy";
 import { fmtMin } from "@/lib/calc";
 import type { ShopAgg } from "@/lib/agg";
 import { actions, type State, type Reg } from "@/lib/store";
@@ -10,19 +10,19 @@ const fields: [keyof Assumptions, string, string, number, number][] = [
   ["extra","연장 비용 합계","원",0,10000000],
   ["spend","1인 주문 금액","원",1,1000000],
   ["margin","재료비 등 뺀 비율","%",1,100],
-  ["turnout","예상 방문율","%",1,100],
-  ["goal","추가로 남길 금액","원",0,10000000],
+  ["turnout","선주문 손님 방문율","%",1,100],
+  ["goal","비용 빼고 남길 금액","원",0,10000000],
 ];
 
 export function ShopStrategy({model, onChange, people, onApply}:{
   model: Assumptions; onChange: (v: Assumptions) => void; people: number; onApply: (n:number) => void;
 }) {
   const [open, setOpen] = useState(false);
-  const result = economics(model, people);
+  const result = economics(afterFee(model), people);
   const signed = (x: number) => (x > 0 ? "+" : "") + won(x);
   return <section className="strategy">
     <div className="flex items-center justify-between gap-2">
-      <h2 className="font-bold text-[15px]">몇 명이면 더 열어도 될까요?</h2>
+      <h2 className="font-bold text-[15px]">몇 명이 선주문하면 열까요?</h2>
       <button type="button" aria-expanded={open} className="subaction" onClick={()=>setOpen(!open)}>{open?"접기":"비용 변경"}</button>
     </div>
     {open && <div className="mt-3 grid gap-2">
@@ -35,12 +35,11 @@ export function ShopStrategy({model, onChange, people, onApply}:{
     </div>}
     {result ? <>
       <div className="mt-3 grid grid-cols-2 gap-2" aria-live="polite">
-        <div><p>손익분기</p><b className="text-2xl text-navy">선택 {result.minimum}명</b></div>
-        <div><p>{people}명 선택 시 예상 손익</p><b className={result.net<0?"text-xl text-pink-2":"text-xl text-mint"}>{signed(result.net)}</b></div>
+        <div><p>연장 비용 회수</p><b className="text-2xl text-navy">선주문 {result.minimum}명</b></div>
+        <div><p>{people}명이면 남는 돈</p><b className={result.net<0?"text-xl text-pink-2":"text-xl text-mint"}>{signed(result.net)}</b></div>
       </div>
-      <p className="mt-2 text-[13px] text-ink-2">가정 · 비용 {won(model.extra)} / 객단가 {won(model.spend)}<br/>마진 {model.margin}% · 선택 후 방문 {model.turnout}% → 예상 {result.expected}명</p>
-      <p className="mt-1 text-xs text-ink-2">예시값을 바꿔 보세요. 방문자 모두가 추가 주문한다고 가정해요.</p>
-      {people > 0 && <p className="mt-1 text-[13px] text-ink-2">예상보다 1명이 덜 오면 {signed(result.oneLess)}</p>}
+      <p className="mt-2 text-[13px] text-ink-2">연장 비용 {won(model.extra)} · 1인 주문 {won(model.spend)} · 재료비 뺀 비율 {model.margin}% · 수수료 {FEE}% 반영</p>
+      <p className="mt-1 text-[13px] font-semibold text-mint">선주문은 문 여는 비용을 미리 받아 두는 안전장치예요. 현장 손님은 전부 추가 수익입니다.</p>
       <div className="mt-3 flex flex-wrap gap-2">
         <button className="strategy-use" type="button" aria-pressed={people===result.target} onClick={()=>onApply(result.target)}>
           {model.goal>0?"목표 이익":"손익분기"} {result.target}명 {people===result.target?"적용 중":"적용"}
@@ -51,20 +50,19 @@ export function ShopStrategy({model, onChange, people, onApply}:{
   </section>;
 }
 
-export function ShiftPlan({row, model, st, eventId}:{row:ShopAgg;model:Assumptions;st:State;eventId:string}){
-  const current = economics(model,row.preselect);
+export function ShiftPlan({row, model, st, eventId, inflow}:{row:ShopAgg;model:Assumptions;st:State;eventId:string;/** 예보된 동네 이동 증가분(건) */ inflow?:number}){
+  const current = economics(afterFee(model),row.preselect);
   if(!current) return null;
   const peak = [...row.slots].sort((x,y)=>y.n-x.n)[0];
   const takeout = st.sels.filter(s=>s.shopId===row.shop.id && s.eventId===eventId && s.mode==="포장").reduce((a,s)=>a+(s.people??1),0);
-  const visits=row.linked+row.walkin;
   const previous = st.regs.filter(r=>r.shopId===row.shop.id && r.eventId!==eventId);
   return <div className="strategy mt-4">
     <p className="text-[13px] font-bold text-mint">우리 가게 운영 판단 · 입력값으로 추정</p>
-    <h3 className="mt-1 text-xl font-extrabold">{current.net>=0 ? "연장 비용을 채울 수 있어요" : "손익분기까지 "+(current.minimum-row.preselect)+"명 더"}</h3>
-    <p className="mt-2">방문율 {model.turnout}% 가정 · 예상 {current.expected}명<br/>연장 비용 {won(model.extra)}을 빼면 <b>{won(current.net)}</b></p>
+    <h3 className="mt-1 text-xl font-extrabold">{current.net>=0 ? <>연장 비용 회수 · 남는 돈 <span className="text-mint">+{won(current.net)}</span></> : "연장 비용 회수까지 "+(current.minimum-row.preselect)+"명 더"}</h3>
+    <p className="mt-2 text-[14px]">선주문 {row.preselect}명 · 연장 비용 {won(model.extra)}{current.net>=0?"과 수수료를 빼고 남는 돈":" 중 "+won(Math.max(0,current.net+model.extra))+" 회수"}</p>
+    {!!inflow && inflow>0 && <p className="mt-2 rounded-xl bg-night-2 px-3 py-2 text-[14px] font-bold">예보 유입 <span className="num text-navy">+{inflow}건</span> · 현장 손님은 전부 추가 수익</p>}
     {row.preselect>0 && <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-xl bg-night-2 p-3"><p className="label">선주문 확정 매출</p><b className="num mt-1 block text-xl font-extrabold text-navy">{won(row.preselect*model.spend)}</b></div><div className="rounded-xl bg-night-2 p-3"><p className="label">수수료 {FEE}% · 방문 확인 뒤</p><b className="num mt-1 block text-xl font-extrabold">{won(Math.round(row.preselect*model.spend*FEE/100))}</b></div></div>}
     <p className="mt-2 text-[13px] text-ink-2">{peak ? fmtMin(peak.t)+" 전후에 선택 "+peak.n+"명 집중 · 조리 순서를 정해 두세요." : "모집 중에는 재료 준비를 나눠서 해 보세요."}</p>
-    {visits>0 && <p className="mt-2 text-sm">QR로 확인한 {visits}명이 모두 추가 주문하면 <b>{won(Math.round(visits*model.spend*model.margin/100-model.extra))}</b> · 결제 가정</p>}
     {!!row.takeoutQty && <p className="mt-1 text-[13px]">이 기기 포장 의향 {takeout}명 / 준비 {row.takeoutQty}개</p>}
     {current.net>=0 && current.oneLess<0 && <p className="mt-2 text-sm text-pink-2">1명 덜 오면 {won(current.oneLess)} · 포장 재료부터 나눠 준비하세요.</p>}
     {(()=>{const out=st.sels.filter(s=>s.shopId===row.shop.id && s.eventId===eventId && s.leftAt && !s.visitedAt).reduce((a,s)=>a+(s.people??1),0);

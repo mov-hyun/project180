@@ -8,7 +8,7 @@ import { PayIcon, PreorderRules } from "./Rules";
 /** 지도 가게 표시에 넣는 음식 종류 그림 */
 const FOOD: Record<string, string> = { "한식": "🍚", "카페·디저트": "☕", "일식": "🍣", "치킨·호프": "🍗", "분식": "🍢", "양식": "🍝", "주점": "🍶", "고기구이": "🥩", "중식": "🥟" };
 import type { Ev, Home, Shop, Station, Transit } from "@/lib/types";
-import { dday, dowKey, encoreOdds, encoreRange, endMin, fmtMin, fmtMult, kClock, kDate, planFor, planMid, toMin, walkMin, type StayPlan } from "@/lib/calc";
+import { dday, dowKey, encoreOdds, encoreRange, endMin, fmtMin, fmtMult, kClock, planFor, planMid, toMin, walkMin, type StayPlan } from "@/lib/calc";
 import { aggregate } from "@/lib/agg";
 import { useEvent, VENUE_POS } from "@/lib/event";
 import { actions, useStore } from "@/lib/store";
@@ -191,10 +191,9 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
       {/* PC에서는 왼쪽 칸 */}
       <div className="min-w-0">
       <h1 className="h1">{W} 끝나고, 막차 전까지<br/>어디서 몇 분 먹을 수 있을까?</h1>
-      <details className="fold mt-3" key={ev.id}>
-        <summary><b>{ev.artist} · {kDate(ev.date,ev.weekday)} {ev.start}</b><span className="text-navy ml-2"> 변경</span></summary>
+      <div className="mt-3">
         <PosterStrip posters={posters} events={events} current={ev0} now={now} onPick={id=>{setByEncore(undefined);setEvent(id);setQ("");clearFilters();}} games={games}/>
-      </details>
+      </div>
       {swappedFrom && <SwapNote from={swappedFrom} to={ev0} what="가게 고르기" />}
       <div className="mt-4">
         <p className="label">무엇을 타고 가세요?</p>
