@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Ev, Home, Shop, Station, Transit } from "@/lib/types";
-import { budgetMin, dowKey, endMin, fmtMin, fmtMult, kClock, kDate, planFor, planMid, toMin, type StayPlan } from "@/lib/calc";
+import { budgetMin, dowKey, endMin, fmtMin, fmtMult, kClock, kDate, planFor, planMid, toMin, walkMin, type StayPlan } from "@/lib/calc";
 import { aggregate, arriveAt } from "@/lib/agg";
 import { useEvent, VENUE_POS } from "@/lib/event";
 import { actions, useStore } from "@/lib/store";
@@ -138,7 +138,9 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
     return () => { off = true; };
   }, [wantNet]);
   const dest = mode === "subway" ? homeName : hub?.station;
-  const bestOpt = home && dest ? [...home.options].sort((a, b) => a.rideMin - b.rideMin)[0] : undefined;
+  // 가장 빠른 길: 공연장에서 타는 역까지 걷는 시간 + 지하철 타는 시간(타는 시간만 보면 먼 역까지 걸어가라고 나온다)
+  const toBoard = (id: string) => { const b = transit?.boardingStations.find((x) => x.id === id), v = VENUE_POS[ev.venue]; return b && v ? walkMin(v.lat, v.lng, b.lat, b.lng) : 0; };
+  const bestOpt = home && dest ? [...home.options].sort((a, b) => toBoard(a.boarding) + a.rideMin - (toBoard(b.boarding) + b.rideMin))[0] : undefined;
   const boardName = bestOpt ? transit?.boardingStations.find((b) => b.id === bestOpt.boarding)?.name : undefined;
   const legs = net && bestOpt && boardName && dest ? routeLegs(net, boardName, dest, bestOpt.route) : null;
   const pathNames = legs ? legs.flatMap((l, i) => (i ? l.stops.slice(1) : l.stops)) : [];
@@ -312,7 +314,7 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
               ))}
             </div>
           )}
-          {legs && bestOpt && <p className="mb-2 text-[13px] leading-5 text-ink-2"><b className="text-ink">{dest}까지</b> · {legs[0].stops[0]}역 {bestOpt.route} · <b className="num text-ink">{bestOpt.rideMin}분</b> · 지도의 초록 선</p>}
+          {legs && bestOpt && <p className="mb-2 text-[13px] leading-5 text-ink-2"><b className="text-ink">{dest}까지</b> · {legs[0].stops[0]}역까지 걸어서 <b className="num text-ink">{toBoard(bestOpt.boarding)}분</b> · {bestOpt.route} <b className="num text-ink">{bestOpt.rideMin}분</b> · 지도의 초록 선</p>}
           {eats && <EatsStrip className="mb-3" eats={eats} info={stopInfo} title={side === "way" ? "어느 역에서 내릴까" : "어디에 식당이 몰려 있나"} ids={side === "way" ? midNames.map((s) => `mid:${s}`) : [ev.venue === "KSPO DOME" ? "near" : `near:${ev.venue}`, ...midNames.map((s) => `mid:${s}`)]} />}
           {shown.length > 0 && <ForecastMap areas={[]} heat={heat} path={path} stops={stops} venue={{ ...VENUE_POS[ev.venue], name: ev.venue }} pins={shown.map((p) => ({ lat: p.r.shop.lat, lng: p.r.shop.lng, label: p.r.shop.name, id: p.r.shop.id }))} onPin={showShop} className="h-80" />}
           {shown.length > 0 && (

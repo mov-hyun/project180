@@ -82,6 +82,18 @@ export default function Page() {
               <p className="mt-2 text-[13px] leading-5 text-ink-2">고른 학습 모델이 {tune.testDays}일에서는 조금 앞섰지만, 분기마다 다시 골라 본 {tune.rolling.days}일에서는 <b className="num">{tune.rolling.tuned.toFixed(2)}</b>곳 대 과거 평균 <b className="num">{tune.rolling.mean.toFixed(2)}</b>곳으로 비슷했습니다. 그래서 예보는 지금 방식을 그대로 씁니다.</p>
             </div>
           )}
+          {tune?.curtain && tune.curtain.time.length > 0 && (
+            <div className="card mt-2 overflow-x-auto p-4">
+              <p className="text-[15px] font-extrabold">앵콜까지 끝나는 시각을 따로 예측해 본 시험</p>
+              <p className="mt-0.5 text-[13px] text-ink-3">실제 종료 기록 {tune.curtain.clocks}건(앵콜 확인 {tune.curtain.withEncore}건)을 모아, 2026년 KSPO DOME 공연 {tune.curtain.time[0].n}회로 채점</p>
+              <table className="mt-2 w-full text-[14px]">
+                <thead><tr className="border-b border-line text-left text-[13px] text-ink-3"><th className="py-2">끝나는 시각 예측</th><th className="text-right">평균 오차</th><th className="text-right">시간대 적중</th></tr></thead>
+                <tbody>{tune.curtain.time.map((m) => <tr key={m.key} className="border-b border-line/60"><td className="py-2">{m.label}</td><td className="num text-right">{m.mae.toFixed(1)}분</td><td className="num text-right">{m.hourHit}/{m.n}</td></tr>)}</tbody>
+              </table>
+              <p className="mt-2 text-[13px] leading-5 text-ink-2">공연은 공지보다 30분쯤 늦게 끝납니다. 관객·사장님 화면의 &lsquo;앵콜까지(비공식 추정)&rsquo;는 가수별 지난 공연 기록으로 이 차이를 잡습니다.</p>
+              {tune.curtain.area.length === 2 && <p className="mt-1.5 text-[13px] leading-5 text-ink-2">끝나는 시각 모델을 권역 예보에 이어 붙이면 전체 규모 오차는 <b className="num">{tune.curtain.area[0].flowErr.toLocaleString()}</b>건에서 <b className="num">{tune.curtain.area[1].flowErr.toLocaleString()}</b>건으로 줄지만, 동네 적중은 <b className="num">{tune.curtain.area[0].hits.toFixed(2)}</b>곳에서 <b className="num">{tune.curtain.area[1].hits.toFixed(2)}</b>곳으로 낮아졌습니다(실제 종료 시각 기준으로 채점한 {tune.curtain.area[0].n}회). 그래서 권역 예보는 지금 방식을 유지합니다.</p>}
+            </div>
+          )}
           {ml.attendance && ml.attendance.length > 0 && (
             <div className="mt-2 grid gap-2 sm:grid-cols-2">
               {ml.attendance.map((a) => (

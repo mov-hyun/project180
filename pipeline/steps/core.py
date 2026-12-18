@@ -396,7 +396,7 @@ def build():
         pred = predict_from(train, weights=w)
         picks = top5(pred)
         hits = len(set(picks) & set(act_picks)) if picks else None
-        if e["orig"]:   # 경로 지도는 다가오는 공연과 처음 16일만 계산한다(자료 크기)
+        if e["orig"] or ball:   # 경로 지도는 다가오는 공연, 처음 16일, 프로야구 경기만 계산한다(자료 크기)
             full_pred[e["id"]] = pred
         notes = []
         if not picks:
