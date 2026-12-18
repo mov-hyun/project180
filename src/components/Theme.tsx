@@ -1,5 +1,5 @@
 "use client";
-import { useSyncExternalStore } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 /** 테마: 기본(밝은 화면) / 야경. 이 기기에만 기억한다 */
 import { THEME_KEY as KEY } from "@/lib/theme";
@@ -73,5 +73,50 @@ export function NightSky() {
         {[445, 460, 475, 505, 520, 535, 565, 580, 595].map((x) => <circle key={x} cx={x} cy="197" r="1.3" fill="#ffd23f" />)}
       </svg>
     </div>
+  );
+}
+
+/** 화면 아래에 깔리는 밤 도시: 창문 불빛(노랑·청록·분홍)이 제각각 숨 쉬듯 밝아졌다 어두워진다. 야경 테마에서만 그린다 */
+export function NightCity() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const theme = useSyncExternalStore(sub, read, () => "day");
+  useEffect(() => {
+    const cv = ref.current, ctx = cv?.getContext("2d");
+    if (theme !== "night" || !cv || !ctx) return;
+    const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const COL = { a: "255,210,63", c: "0,229,255", p: "255,45,120" };
+    type B = { x: number; w: number; h: number; wins: [number, number, keyof typeof COL, number, number][] };
+    let bl: B[] = [], sp: { x: number; y: number; r: number; p: number; s: number }[] = [], raf = 0, last = 0;
+    const build = () => {
+      cv.width = innerWidth; cv.height = innerHeight; bl = [];
+      let x = -20;
+      while (x < cv.width + 40) {
+        const w = 22 + Math.random() * 56, h = cv.height * (0.07 + Math.random() * 0.2), wins: B["wins"] = [];
+        for (let wy = cv.height - h + 12; wy < cv.height - 8; wy += 15) for (let wx = x + 5; wx < x + w - 6; wx += 11)
+          if (Math.random() < 0.3) wins.push([wx, wy, Math.random() < 0.16 ? "p" : Math.random() < 0.3 ? "c" : "a", Math.random() * 6.28, 0.5 + Math.random()]);
+        bl.push({ x, w, h, wins }); x += w + 4 + Math.random() * 14;
+      }
+      sp = Array.from({ length: 40 }, () => ({ x: Math.random() * cv.width, y: Math.random() * cv.height * 0.5, r: 0.4 + Math.random() * 1.1, p: Math.random() * 6.28, s: 0.4 + Math.random() }));
+    };
+    const draw = (t: number) => {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      for (const s of sp) { ctx.fillStyle = `rgba(180,200,255,${0.1 + 0.22 * Math.abs(Math.sin((t / 1800) * s.s + s.p))})`; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, 7); ctx.fill(); }
+      for (const b of bl) {
+        ctx.fillStyle = "rgba(10,13,32,.96)"; ctx.fillRect(b.x, cv.height - b.h, b.w, b.h);
+        for (const [wx, wy, c, ph, v] of b.wins) { ctx.fillStyle = `rgba(${COL[c]},${0.16 + 0.42 * Math.abs(Math.sin((t / 2200) * v + ph))})`; ctx.fillRect(wx, wy, 5, 7); }
+      }
+    };
+    const loop = (t: number) => { if (t - last > 60) { last = t; draw(t); } raf = requestAnimationFrame(loop); };
+    const onResize = () => { build(); draw(performance.now()); };
+    build(); draw(0);
+    if (!still) raf = requestAnimationFrame(loop);
+    addEventListener("resize", onResize);
+    return () => { cancelAnimationFrame(raf); removeEventListener("resize", onResize); };
+  }, [theme]);
+  return (
+    <>
+      <canvas ref={ref} aria-hidden className="night-only pointer-events-none fixed inset-0 -z-20 h-full w-full" />
+      <div aria-hidden className="night-only night-vignette pointer-events-none fixed inset-0 -z-10" />
+    </>
   );
 }

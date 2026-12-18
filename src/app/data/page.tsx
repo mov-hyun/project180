@@ -18,7 +18,7 @@ export default function Page() {
   return (
     <div className="mx-auto max-w-3xl">
       <h1 className="text-[22px] font-extrabold leading-9 tracking-tight">데이터 출처 · 검증 · 한계</h1>
-      <p className="mt-2 text-[15px] text-ink-2">화면의 모든 숫자는 아래 자료를 미리 계산한 정적 파일에서 나옵니다. 계산 시각 {meta.generatedAt.slice(0, 16).replace("T", " ")}.</p>
+      <p className="mt-2 text-[15px] text-ink-2">예보는 사전 수집 자료에서 계산합니다. 날씨·열차는 조회 시점과 출처를 따로 표시하고, 상점과 QR은 가상 예시와 이 기기의 기록을 사용합니다. 계산 시각 {meta.generatedAt.slice(0, 16).replace("T", " ")}.</p>
 
       <Section title="사용한 데이터">
         <ul className="space-y-2">

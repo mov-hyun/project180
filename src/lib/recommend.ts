@@ -1,4 +1,5 @@
 import "server-only";
+import { venueOf } from "./venue";
 import { cacheLife } from "next/cache";
 import { getAllShopItems, getEvents, getForecasts } from "./server-data";
 
@@ -8,7 +9,7 @@ export const WANTS = ["meal", "light", "drink", "sweet", "any"] as const;
 export type Age = (typeof AGES)[number];
 export type Want = (typeof WANTS)[number];
 export type RecReq = { eventId: string; home: string; party: number; age: Age; want: Want; /** 지금 갈 수 있는 가게와 머물 수 있는 시간(분) */ cands: { id: string; stay: number }[] };
-export type Pick = { id: string; reason: string; crowd: "한산" | "보통" | "붐빔" };
+export type Pick = { id: string; reason: string; crowd: "한산" | "보통" | "붐빔" | "미확인" };
 export type RecRes = { source: "ai" | "rule"; route: string; picks: Pick[] };
 
 const AGE_LABEL: Record<Age, string> = { "10": "10대", "20": "20대", "30": "30대", "40": "40대", "50": "50대 이상" };
@@ -29,10 +30,11 @@ function candidates(req: RecReq): Cand[] {
   const out: Cand[] = [];
   for (const c of req.cands) {
     const s = shops.get(c.id);
-    if (!s) continue;
+    if (!s || venueOf(s)!==ev.venue) continue;
+    if (req.age==="10" && (req.want==="drink" || ["치킨·호프","주점"].includes(s.category) || /주류|맥주|소주|와인|하이볼|칵테일|막걸리/.test([s.mainMenu?.name,s.seed.specialMenu,s.seed.ticketSet].join(" ")))) continue;
     const inc = Math.max(0, Math.round(f.hourly?.[s.dong]?.[i0] ?? 0));
     // 공연장 앞 동네는 도착이 한꺼번에 몰린다. 길목 역은 대부분 지나가므로 그 동네에 '도착'하는 증가분으로 본다
-    const crowd: Pick["crowd"] = inc >= 80 ? "붐빔" : inc >= 30 ? "보통" : "한산";
+    const crowd: Pick["crowd"] = f.hourly?.[s.dong]?.[i0] == null ? "미확인" : inc >= 80 ? "붐빔" : inc >= 30 ? "보통" : "한산";
     const stay = Math.max(0, Math.min(300, Math.round(c.stay)));
     let score = 0;
     if (WANT_CATS[req.want].includes(s.category)) score += 3;
@@ -59,7 +61,7 @@ function byRule(req: RecReq, cs: Cand[]): RecRes {
   const first = picks[0];
   return {
     source: "rule",
-    route: !first ? "" : first.via ? `공연장 앞 대신 ${first.where.split("역")[0]}역에서 내리면 덜 붐빕니다.` : "공연장에서 걸어갈 수 있는 곳 가운데 덜 붐비는 쪽입니다.",
+    route: first ? first.where : "",
     picks: picks.map((c) => ({ id: c.id, crowd: c.crowd, reason: [WANT_CATS[req.want].includes(c.category) ? `${WANT_LABEL[req.want]}에 맞는 ${c.category}` : c.category, `${c.stay}분 머물 수 있음`, c.benefit ? `티켓 혜택 ${c.benefit}` : c.crowd === "한산" ? "덜 붐비는 동네" : ""].filter(Boolean).join(" · ") })),
   };
 }
@@ -80,7 +82,7 @@ async function askModel(payload: string): Promise<{ route: string; picks: { id: 
   ].join("\n");
   const user = JSON.stringify({
     관객: { 나이대: AGE_LABEL[req.age], 인원: `${req.party}명`, 먹고_싶은_것: WANT_LABEL[req.want], 집_가는_곳: req.home },
-    후보: cs.map((c) => ({ id: c.id, 이름: c.name, 업종: c.category, 대표메뉴: c.menu, 위치: c.where, 예상_혼잡: `${c.crowd}(그 동네 도착 +${c.inc}건)`, 머물_수_있는_시간: `${c.stay}분`, 그날_한정: c.special, 티켓_혜택: c.benefit })),
+    후보: cs.map((c) => ({ id: c.id, 이름: c.name, 업종: c.category, 대표메뉴: c.menu, 위치: c.where, 예상_혼잡: c.crowd==="미확인"?"미확인":`${c.crowd}(그 동네 도착 +${c.inc}건)`, 머물_수_있는_시간: `${c.stay}분`, 그날_한정: c.special, 티켓_혜택: c.benefit })),
   });
   const res = await fetch("https://api.openai.com/v1/chat/completions", {
     method: "POST", signal: AbortSignal.timeout(20000),
@@ -107,7 +109,7 @@ export async function recommend(req: RecReq): Promise<RecRes> {
   const rule = byRule(req, top);
   const now = Date.now();
   if (now - windowStart > 3600e3) { windowStart = now; calls = 0; }
-  if (!process.env.OPENAI_API_KEY || calls >= LIMIT) return rule;
+  if (req.age==="10" || !process.env.OPENAI_API_KEY || calls >= LIMIT) return rule;
   calls++;
   try {
     const norm: RecReq = { ...req, cands: [] };
@@ -123,6 +125,7 @@ export async function recommend(req: RecReq): Promise<RecRes> {
 export function parseReq(x: unknown): RecReq | null {
   const o = x as Partial<RecReq> | null;
   if (!o || typeof o.eventId !== "string" || o.eventId.length > 40 || !Array.isArray(o.cands)) return null;
+  if (o.age==="10" && o.want==="drink") return null;
   if (!AGES.includes(o.age as Age) || !WANTS.includes(o.want as Want)) return null;
   const cands = o.cands.slice(0, 60).filter((c): c is { id: string; stay: number } => !!c && typeof c.id === "string" && c.id.length <= 16 && typeof c.stay === "number" && Number.isFinite(c.stay));
   const home = typeof o.home === "string" ? o.home.replace(/[^가-힣A-Za-z0-9·() ]/g, "").slice(0, 20) : "";

@@ -80,7 +80,12 @@ body { background: var(--color-night); color: var(--color-ink); font-family: var
 @keyframes pulse-ring { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
 .venue-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--color-navy); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(2,32,71,.4); position: relative; }
 .venue-dot::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--color-navy); animation: pulse-ring 1.8s ease-out infinite; }
-.shop-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--color-navy); border: 3px solid #fff; box-shadow: 0 1px 5px rgba(2,32,71,.35); }
+.shop-dot::after {content:"";position:absolute;inset:-13px;border-radius:50%;}
+/* 음식 종류 그림만 올리는 가게 표시: 테두리·바탕 없이, 지도 위에서 읽히게 흰 윤곽만 */
+.shop-dot.food { width: 30px; height: 30px; border-radius: 0; background: none; border: 0; box-shadow: none; font-size: 26px; line-height: 1; display: flex; align-items: center; justify-content: center; padding: 0; filter: drop-shadow(0 0 1.5px #fff) drop-shadow(0 0 1.5px #fff) drop-shadow(0 1px 2px rgba(2,32,71,.35)); }
+.shop-dot.food::after { inset: -8px; }
+/* 가게: 공연장(지금 있는 곳)의 파란 점과 헷갈리지 않게 분홍 네모 */
+.shop-dot { width: 14px; height: 14px; border-radius: 4px; background: #ff3d77; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(255,61,119,.5); }
 @keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .rise { animation: none; }
 @media (prefers-reduced-motion: reduce) { .rise, .venue-dot::after { animation: none; } }
@@ -198,3 +203,90 @@ body { background: var(--color-night); color: var(--color-ink); font-family: var
 @keyframes beacon { 0%, 68%, 100% { opacity: .12; } 76%, 90% { opacity: 1; } }
 @keyframes glow-pulse { 0%, 100% { opacity: .12; } 50% { opacity: .3; } }
 @media (prefers-reduced-motion: reduce) { html[data-theme="night"] .led-logo circle, html[data-theme="night"] .tw, html[data-theme="night"] .star, html[data-theme="night"] .beacon, html[data-theme="night"] .pulse { animation: none; } }
+
+/* ── 야경 2: 네온 도시. 정보색은 청록, 혜택은 분홍, 불빛은 노랑 ── */
+@media screen {
+  html[data-theme="night"] { --color-night: #04050e; --color-amber: #19d3f3; --color-amber-2: #19d3f3; }
+  html[data-theme="night"] body { background: transparent; }
+  html[data-theme="night"] .night-vignette { background: radial-gradient(120% 90% at 50% 112%, rgba(255, 45, 120, .13), transparent 55%), radial-gradient(110% 80% at 6% -10%, rgba(0, 229, 255, .10), transparent 50%), radial-gradient(90% 70% at 92% -12%, rgba(90, 92, 240, .22), transparent 60%); }
+  html[data-theme="night"] .night-vignette::after { content: ""; position: absolute; inset: 0; opacity: .035; background: repeating-linear-gradient(0deg, transparent 0 2px, #fff 2px 3px); }
+  html[data-theme="night"] .text-navy, html[data-theme="night"] .aria-pressed\:text-navy[aria-pressed="true"], html[data-theme="night"] .dong-label i, html[data-theme="night"] .tower-tag b, html[data-theme="night"] .text-\[\#1b4fc4\] { color: #6fe6ff; }
+  html[data-theme="night"] .text-pink-2 { color: #ff6fa5; }
+  html[data-theme="night"] .neon.text-navy, html[data-theme="night"] .h1 .text-navy { color: #d8faff; text-shadow: 0 0 7px rgba(0, 229, 255, .9), 0 0 24px rgba(0, 229, 255, .45), 0 0 60px rgba(0, 229, 255, .22); animation: buzz 6s infinite; }
+  html[data-theme="night"] .text-lamp, html[data-theme="night"] .hl, html[data-theme="night"] .lampmark { color: #ffe27a; text-shadow: 0 0 7px rgba(255, 194, 51, .75), 0 0 24px rgba(255, 194, 51, .4); }
+  html[data-theme="night"] .card { background: linear-gradient(180deg, rgba(19, 26, 54, .94) 0%, rgba(10, 13, 30, .94) 100%); box-shadow: inset 0 1px 0 rgba(140, 200, 255, .10), 0 0 0 1px rgba(120, 160, 255, .12), 0 18px 40px -26px rgba(0, 0, 0, .9); }
+  html[data-theme="night"] .bg-deep { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 1px rgba(0, 229, 255, .16), 0 0 34px -8px rgba(0, 229, 255, .22), 0 28px 60px -34px rgba(255, 45, 120, .45); }
+  html[data-theme="night"] .bg-amber { background-image: linear-gradient(90deg, #0090b8, #00e5ff); box-shadow: 0 0 14px rgba(0, 229, 255, .5); }
+  html[data-theme="night"] [fill="#2468f2"] { fill: #19d3f3; filter: drop-shadow(0 0 6px rgba(0, 229, 255, .55)); }
+  html[data-theme="night"] [stroke="#2468f2"] { stroke: #19d3f3; }
+  html[data-theme="night"] [fill="#8fb2f7"] { fill: #0e7f99; }
+  html[data-theme="night"] .ring-navy { --tw-ring-color: #00e5ff; }
+  html[data-theme="night"] .btn-primary, html[data-theme="night"] .btn-accent, html[data-theme="night"] a.bg-navy, html[data-theme="night"] button.bg-navy { background-image: linear-gradient(90deg, #3b6cf6 0%, #a06bff 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 0 22px -4px rgba(120, 110, 255, .75); }
+}
+@keyframes buzz { 0%, 86%, 100% { opacity: 1; } 87% { opacity: .45; } 88% { opacity: 1; } 90.5% { opacity: .6; } 91.5% { opacity: 1; } 94% { opacity: .82; } 95% { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { html[data-theme="night"] .neon.text-navy, html[data-theme="night"] .h1 .text-navy { animation: none; } }
+
+/* 공연 선택과 점주의 준비, 관객의 시간표에서 같은 시각 표현을 쓴다. */
+.opening {display:grid;gap:16px;align-items:center;margin:16px 0 24px;padding:20px;border-radius:22px;background:linear-gradient(120deg,#152339,#1a355f);color:white;}
+@media(min-width:740px){.opening{grid-template-columns:minmax(0,1fr) minmax(248px,33%);padding:26px;}}
+.strategy {border-radius:18px;background:var(--color-night-3);padding:16px;font-size:14px;line-height:1.55;overflow-wrap:anywhere;}
+.subaction,.strategy-use {display:inline-flex;align-items:center;min-height:44px;color:var(--color-navy);font-size:14px;font-weight:700;line-height:1.4;text-align:left;cursor:pointer;}
+.strategy-use {border-radius:12px;background:var(--color-night-2);padding:6px 12px;}
+.strategy-use[aria-pressed=true] {background:var(--color-mint-tint);color:var(--color-mint);}
+.money-field {display:grid;align-items:center;grid-template-columns:minmax(0,1fr) minmax(90px,43%) 16px;gap:6px;min-height:44px;font-size:14px;font-weight:600;}
+.money-field input {min-width:0;width:100%;min-height:44px;border-radius:10px;background:var(--color-night-2);padding:5px 9px;text-align:right;font-size:16px;font-variant-numeric:tabular-nums;}
+.money-field input:user-invalid {box-shadow:inset 0 0 0 2px var(--color-warn);}
+.notice {border-radius:14px;background:var(--color-tint);font-size:14px;line-height:1.6;padding:12px;color:var(--color-ink);margin:12px 0;}
+.fold {background:var(--color-night-2);border:1px solid var(--color-line);border-radius:16px;padding:0 14px;}
+.fold[open] {padding-bottom:14px;}
+.fold>summary {cursor:pointer;padding:12px 0;min-height:46px;font-size:14px;line-height:1.55;font-weight:700;}
+.fold>summary::marker {color:var(--color-navy);}
+.arrival-strip {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:start;border-radius:14px;padding:12px 0;text-align:center;background:var(--color-night-3);font-size:12px;line-height:1.5;font-variant-numeric:tabular-nums;}
+.arrival-strip>div+div {border-left:1px solid var(--color-line);}
+.arrival-strip b {display:block;font-size:clamp(17px,5vw,22px);font-weight:700;letter-spacing:-.03em;}
+.bg-deep .arrival-strip {background:#ffffff12;color:white;}
+.bg-deep .arrival-strip>div+div {border-color:#ffffff26;}
+.choice-tabs {display:flex;background:var(--color-night-3);padding:4px;gap:4px;border-radius:16px;}
+.choice-tabs button {flex:1;min-height:44px;padding:4px;font-size:14px;font-weight:700;border-radius:12px;color:var(--color-ink-2);}
+.choice-tabs button[aria-pressed=true] {background:var(--color-night-2);box-shadow:0 1px 6px #14213115;color:var(--color-navy);}
+.choice-tabs button:disabled {opacity:.6;}
+button:enabled,summary {cursor:pointer;}
+button:focus-visible,summary:focus-visible,input:focus-visible {outline:3px solid #2480ed;outline-offset:3px;}
+main {overflow-wrap:anywhere;}
+html {scroll-padding-bottom:90px;}
+@media(max-width:639px){
+  .masthead {flex-wrap:wrap;}
+  .masthead>nav:last-child {flex:1;min-width:0;row-gap:2px;}
+  .masthead>nav:last-child>a {font-size:12px;padding:6px 0;}
+  .masthead [aria-label=Language] {gap:4px;}
+  .masthead>a:first-child {max-width:29%;}
+  .masthead>a:first-child img,.masthead>a:first-child svg {max-width:100%;height:auto;}
+  .btn {padding:9px 12px;line-height:1.4;text-align:center;}
+  .chip {padding:5px 10px;line-height:1.35;}
+  .strategy {padding:12px;}
+  .arrival-strip>div {padding:0 2px;}
+}
+@media(max-width:374px){.masthead {padding-inline:10px;}.masthead>nav:last-child {column-gap:6px;}.masthead>nav:last-child>button {padding:0 6px;}}
+@media print{
+  main {padding:0!important;}
+  .report-sheet {display:block!important;max-width:174mm;margin:0 auto;color:#101828;font-size:10pt;line-height:1.5;break-inside:avoid;}
+  .report-sheet h2 {font-size:17pt;margin:3mm 0 1mm;}
+  .report-sheet h3 {border-top:1pt solid #1d2939;padding:2mm 0 1mm;margin-top:5mm;font-size:12pt;font-weight:700;}
+  .report-sheet table {width:100%;border-collapse:collapse;margin:2mm 0;text-align:right;}
+  .report-sheet th,.report-sheet td {padding:1mm 2mm;border-bottom:1px solid #d0d5dd;}
+  .report-sheet :is(th,td):first-child {text-align:left;}
+  .report-sheet footer {font-size:8pt;margin-top:5mm;border-top:1px solid #d0d5dd;padding-top:2mm;}
+}
+
+@media screen {
+  html[data-theme="night"] .field, html[data-theme="night"] .money-field input {background:#1a2140;color:#f2f4fb;}
+  html[data-theme="night"] .field::placeholder {color:#b9c1dc;opacity:1;}
+  html[data-theme="night"] .subaction, html[data-theme="night"] .strategy-use,
+  html[data-theme="night"] .choice-tabs button[aria-pressed=true] {color:#8ee8ff;}
+  html[data-theme="night"] .chip:not([aria-pressed=true]):not([aria-selected=true]) {background:#232a49;color:#d5dcef;}
+  html[data-theme="night"] .chip[aria-pressed=true],html[data-theme="night"] .chip[aria-selected=true] {background:#ffe27a;color:#14182a;}
+  html[data-theme="night"] .strategy-use[aria-pressed=true] {color:#72edcb;}
+}
+html:not([lang=ko]) body {word-break:normal;}
+html:not([lang=ko]) .chip {min-width:0;white-space:normal;overflow-wrap:anywhere;}
+@media(max-width:480px){html:not([lang=ko]) .masthead>nav:last-child>a {font-size:11px;}}

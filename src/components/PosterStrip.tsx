@@ -37,11 +37,11 @@ export default function PosterStrip({ events, current, now, onPick, size, poster
   if (groups.length === 0) return null;
   return (
     <section className={className} aria-label={`${what} 고르기`}>
-      <p className="flex flex-wrap items-baseline gap-x-2"><b className="shrink-0 whitespace-nowrap text-[17px] font-bold tracking-tight">{what} 고르기</b><span className="text-[12px] font-semibold text-ink-3">{hint ?? `다가오는 공연 ${groups.length}개 · 옆으로 넘겨 보세요`}</span></p>
+      <p className="flex flex-wrap items-baseline gap-x-2"><b className="shrink-0 whitespace-nowrap text-[17px] font-bold tracking-tight">{what} 고르기</b><span className="text-[12px] font-semibold text-ink-3">{hint ?? `공연 ${up.length}회${games.length?" · 지난 경기 "+games.length+"회":""} · 옆으로 넘기세요`}</span></p>
       {venueTabs && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label="공연장">
           <button type="button" aria-pressed={venue === null} onClick={() => setVenue(null)} className="chip min-h-[36px] px-3 text-[13px]">전체</button>
-          {venues.map((v) => <button key={v} type="button" aria-pressed={venue === v} onClick={() => setVenue(v)} className="chip min-h-[36px] px-3 text-[13px]">{v} <span className="num ml-1 opacity-60">{upAll.filter((e) => e.venue === v).length}</span></button>)}
+          {venues.map((v) => <button key={v} type="button" aria-pressed={venue === v} onClick={() => setVenue(v)} className="chip min-h-[36px] px-3 text-[13px]">{v} <span className="num ml-1 opacity-60">{upAll.filter((e) => e.venue === v).length}회</span></button>)}
           {SOON.map((v) => <span key={v} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-dashed border-line px-3 text-[13px] font-semibold text-ink-3">{v}<span className="text-[11px] font-bold">확장 예정</span></span>)}
         </div>
       )}
@@ -87,7 +87,7 @@ export default function PosterStrip({ events, current, now, onPick, size, poster
       {Object.keys(posters).length > 0 && <p className="text-[11px] leading-4 text-ink-3">포스터: 각 공연 예매처(멜론티켓·NOL 티켓·티켓링크) 공개 이미지 · 저작권은 기획사·예매처{posters[current.artist] && <> · <a className="underline" href={posters[current.artist].page} target="_blank" rel="noreferrer">{current.artist} 예매처 보기</a></>}</p>}
       {cur && (cur.evs.length > 1 || current.type === "baseball") && (
         <div className="mt-2 flex flex-wrap items-center gap-1.5" role="group" aria-label={current.type === "baseball" ? "경기" : "회차"}>
-          {cur.evs.map((e) => <button key={e.id} type="button" aria-pressed={e.id === current.id} onClick={() => onPick(e.id)} className="chip num min-h-[40px] px-3 text-[13px]">{e.type === "baseball" ? ymd(e.date) : md(e.date)} {e.weekday} {e.start}</button>)}
+          {cur.evs.map((e) => <button key={e.id} type="button" aria-pressed={e.id === current.id} onClick={() => onPick(e.id)} className="chip num min-h-[40px] px-3 text-[13px]">{e.type === "baseball" ? ymd(e.date) : md(e.date)} <span data-no-tr>{e.weekday}</span> {e.start}</button>)}
           {current.type === "baseball" && <span className="text-[12px] font-semibold text-ink-3">다음 시즌 일정 발표 전이라 지난 경기 기록으로 봅니다</span>}
         </div>
       )}

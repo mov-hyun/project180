@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useSyncExternalStore } from "react";
 
+import {extraCopy} from "@/lib/audienceCopy";
 const LANGS = [["ko", "🇰🇷", "한국어"], ["en", "🇺🇸", "English"], ["zh", "🇨🇳", "中文"], ["ja", "🇯🇵", "日本語"], ["es", "🇪🇸", "Español"]] as const;
 const KEY = "p180:lang";
 const HANGUL = /[가-힣]/;
@@ -82,7 +83,7 @@ export default function Translate() {
     const mo = new MutationObserver(later);
     const start = () => fetch(`/data/i18n/${lang}.json`).then((r) => (r.ok ? r.json() : {})).catch(() => ({})).then((d: Record<string, string>) => {
       if (!alive) return;
-      for (const [k, v] of Object.entries(d)) dict.set(k, v);
+      for (const [k, v] of Object.entries({...d,...extraCopy[lang]})) dict.set(k, v);
       apply();
       mo.observe(document.body, { subtree: true, childList: true, characterData: true });
     });
@@ -101,7 +102,7 @@ export default function Translate() {
   return (
     <div data-no-tr role="group" aria-label="Language" className="flex basis-full items-center justify-end gap-0.5 sm:basis-auto">
       {LANGS.map(([k, flag, name]) => (
-        <button key={k} type="button" aria-pressed={lang === k} aria-label={name} title={name} onClick={() => { try { localStorage.setItem(KEY, k); } catch { /* 저장이 막힌 브라우저 */ } window.dispatchEvent(new Event("p180:lang")); }}
+        <button key={k} type="button" aria-pressed={lang === k} aria-label={name} title={name} onClick={() => { try { if(sessionStorage.getItem(KEY)) sessionStorage.setItem(KEY,k); else localStorage.setItem(KEY, k); } catch { /* 저장이 막힌 브라우저 */ } window.dispatchEvent(new Event("p180:lang")); }}
           className={`flex h-8 w-8 items-center justify-center rounded-full text-[18px] leading-none ${lang === k ? "bg-white ring-2 ring-navy" : "opacity-60 hover:opacity-100"}`}>{flag}</button>
       ))}
     </div>

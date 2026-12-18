@@ -23,6 +23,7 @@ export const getAudience = () => read<{ model: string; checkSummary: { checked: 
 export const getLive = () => read<{ source: string; items: Record<string, LivePop> }>("live.json");
 export const getPrep = () => read<{ dongStats: Record<string, DongStat>; items: Prep[] }>("prep.json");
 export const getShops = () => read<ShopsFile>("shops.json");
+export const getGocheokTransit = () => read<Transit>("transit-gocheok.json");
 export const getTransit = () => read<Transit>("transit.json");
 export const getRoutes = () => read<Routes>("routes.json");
 export const getMeta = () => read<Meta>("meta.json");

@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getForecasts, getPrep, getShops } from "@/lib/server-data";
 import { Facts, Section, Stat, Tag } from "@/components/ui";
+import {Business} from "@/components/Business";
 import ImpactCalc from "@/components/ImpactCalc";
 
 export const metadata = { title: "이렇게 씁니다 — 프로젝트180" };
@@ -11,26 +12,26 @@ const POLICIES = [
   { t: "다음 날 리포트를 야간경제 사업 성과 지표로", d: "준비한 가게 수·미리 고른 인원·QR 방문 확인을 공연일마다 같은 양식으로 쌓아 비교합니다.", who: "서울시·SBA" },
 ];
 export default function Page() {
-  const v = getForecasts().validation.byPopulation.find((b) => b.population === "domestic")!;
+  const validation=getForecasts().validation;
+  const v=validation.byPopulation.find(b=>b.population==="domestic")!;
   const shops = getShops();
   const open = Object.values(shops.pilotArea.stats).reduce((a, s) => a + s.openCount, 0);
   const night = getPrep().dongStats;
-  // 가정 계산의 바탕: 다가오는 KSPO DOME 공연의 예보에서 공연 뒤 두 시간(첫 한 시간 + 그다음 한 시간) 증가분
-  const fc = getForecasts().forecasts.find((x) => x.eventId.startsWith("kspo-2026") && x.hourly);
-  const two = (codes: string[]) => codes.reduce((a, c) => a + Math.max(0, fc?.hourly?.[c]?.[1] ?? 0) + Math.max(0, fc?.hourly?.[c]?.[2] ?? 0), 0);
+  const fc = getForecasts().forecasts.find(f=>f.eventId==="kspo-20261224-1930");
+  const hour=fc?.outflow.findIndex(o=>o.offset===0)??-1;
+  const trips = (codes:string[])=>codes.reduce((sum,c)=>sum+Math.max(0,fc?.hourly?.[c]?.[hour]??0),0);
   const base = [
-    { key: "pilot", label: "방이1·2동", trips: two(["11710561", "11710562"]) },
-    { key: "top5", label: "예보 상위 5곳", trips: two((fc?.predicted ?? []).map((x) => x.dong)) },
-    { key: "all", label: "공연장을 떠나는 전체", trips: (fc?.outflow ?? []).filter((o) => o.offset === 0 || o.offset === 1).reduce((a, o) => a + Math.max(0, o.value), 0) },
+    {key:"pilot",label:"방이1·2동",trips:trips(["11710561","11710562"])},
+    {key:"top5",label:"상위 5개 동",trips:trips(fc?.predicted.map(x=>x.dong)??[])},
   ];
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-[22px] font-extrabold leading-9 tracking-tight">누가, 어떻게 쓰나요</h1>
-      <p className="mt-2 text-[15px] text-ink-2">프로젝트180은 새 앱을 깔게 하지 않습니다. 상인은 문자, 관객은 링크 한 장, 자치구·공연장은 리포트 한 장을 받습니다.</p>
-
-      <Section title="공연 한 번에 골목 매출이 얼마나 늘 수 있나" sub="가정을 바꿔 가며 계산해 보세요 · 자치구·공연장이 도입 효과를 가늠하는 용도">
+      <h1 className="h1">점주에게는 영업 판단을,<br/>관객에게는 식사할 시간을</h1>
+      <Business/>
+      {fc && hour>=0 && <details className="fold mt-4"><summary>권역별 소비 가정 더 보기</summary>
+        <p className="mb-3 text-sm">12월 24일 THE BOYZ · KSPO DOME · 종료 후 첫 60분 예보 구간({fc.window.label})을 매회 적용한 가정입니다.</p>
         <ImpactCalc base={base} venue="KSPO DOME" />
-      </Section>
+      </details>}
 
       <Section title="왜 ‘반경 1km·종료 시각 푸시’가 아닌가">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -71,7 +72,7 @@ export default function Page() {
 
       <Section title="누가 비용을 내는가">
         <div className="grid gap-2 sm:grid-cols-3">
-          {[["자치구·서울시", "공연일 리포트 구독", "야간경제 사업의 성과 측정 도구. 공연장 1곳·분기 단위 계약."], ["공연장·기획사", "귀갓길 안내 링크", "퇴장 분산과 관객 편의. 대관·예매 안내에 포함."], ["상인", "무료", "문자 수신과 준비 등록은 무료. 참여 장벽을 두지 않습니다."]].map(([a, b, c]) => <div key={a} className="card p-4"><p className="label">{a}</p><p className="mt-1 font-extrabold">{b}</p><p className="mt-1 text-[14px] leading-6 text-ink-2">{c}</p></div>)}
+          {[["자치구·서울시", "공연일 리포트 구독", "야간경제 사업의 성과 측정 도구. 공연장 1곳·분기 단위 계약."], ["공연장·기획사", "귀갓길 안내 링크", "퇴장 분산과 관객 편의. 대관·예매 안내에 포함."], ["소상공인", "기본 무료 · 선주문 수수료 5%", "예보와 영업 등록은 무료. 방문이 확인된 선주문에만 수수료를 냅니다."]].map(([a, b, c]) => <div key={a} className="card p-4"><p className="label">{a}</p><p className="mt-1 font-extrabold">{b}</p><p className="mt-1 text-[14px] leading-6 text-ink-2">{c}</p></div>)}
         </div>
       </Section>
       <div className="mt-6 grid gap-2 sm:grid-cols-2"><Link href="/report" className="btn btn-primary">D+1 리포트 보기</Link><Link href="/data" className="btn btn-ghost">데이터 출처와 한계</Link></div>

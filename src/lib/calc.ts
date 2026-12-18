@@ -71,9 +71,9 @@ export function budgetMin(ev: Ev, home: Home, rules = { exitBufferMin: 15, safet
   return last - rules.safetyMarginMin - (endMin(ev) + rules.exitBufferMin);
 }
 export function dday(dateStr: string, now: Date) {
-  const d = new Date(dateStr + "T00:00:00+09:00").getTime();
-  const t = new Date(now.toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" }) + "T00:00:00+09:00").getTime();
-  return Math.round((d - t) / 86400000);
+  // 한국 표준시 자정 기준. 브라우저마다 다른 로케일 날짜 문자열을 다시 파싱하지 않는다.
+  return Math.floor(Date.parse(dateStr+"T00:00:00Z")/86400000) -
+    Math.floor((now.getTime()+9*3600000)/86400000);
 }
 export const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 

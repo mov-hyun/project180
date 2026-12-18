@@ -34,16 +34,16 @@ export default function EatsStrip({ eats, ids, info = {}, title = "어디에 식
           const cats = Object.entries(p.byCat).filter(([c]) => c !== "기타").slice(0, 3);
           return (
             <li key={p.id} className="py-2.5">
-              <p className="flex items-baseline gap-2">
+              <p className="flex flex-wrap items-baseline gap-x-2 gap-y-1">
                 <span className={`num w-4 shrink-0 text-[12px] font-bold ${i === 0 ? "text-mint" : "text-ink-3"}`}>{i + 1}</span>
-                <b className="min-w-0 truncate text-[14px] font-bold">{p.name}</b>
+                <b className="min-w-0 text-[14px] font-bold">{p.name}</b>
                 {i === 0 && x.shops !== 0 && <span className="shrink-0 rounded-full bg-mint px-2 py-0.5 text-[11px] font-bold text-white">추천</span>}
                 {x.xfer && <span className="shrink-0 rounded-full bg-tint px-2 py-0.5 text-[11px] font-bold text-navy">갈아타는 역</span>}
                 {lv && <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${TONE[lv]}`}>{lv}</span>}
                 <span className={`num ml-auto shrink-0 font-extrabold ${i === 0 ? "text-[19px] text-mint" : "text-[15px]"}`}><span className="mr-1 text-[11px] font-semibold text-ink-3">식당</span>{p.total.toLocaleString("ko-KR")}곳</span>
               </p>
               <div className="ml-6 mt-1 h-1.5 rounded-full bg-night-3"><div className={`h-1.5 rounded-full ${i === 0 ? "bg-mint" : "bg-ink-3"}`} style={{ width: `${Math.max(4, (p.total / max) * 100)}%` }} /></div>
-              <p className="num ml-6 mt-1 truncate text-[12px] text-ink-3">{x.shops ? <b className="text-ink">참여 가게 {x.shops}곳 · </b> : x.shops === 0 ? "참여 가게 없음 · " : ""}{[x.toHome !== undefined ? `집까지 ${x.toHome}분` : "", cats.map(([c, n]) => `${c} ${n}`).join(" · ")].filter(Boolean).join(" · ")}</p>
+              <p className="num ml-6 mt-1 text-[12px] text-ink-3">{x.shops ? <b className="text-ink">참여 가게 {x.shops}곳 · </b> : x.shops === 0 ? "참여 가게 없음 · " : ""}{[x.toHome !== undefined ? `집까지 ${x.toHome}분` : "", cats.map(([c, n]) => `${c} ${n}`).join(" · ")].filter(Boolean).join(" · ")}</p>
             </li>
           );
         })}

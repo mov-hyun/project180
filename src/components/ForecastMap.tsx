@@ -7,7 +7,7 @@ import { LEVEL_COLOR, LINE_COLOR, STEPS } from "./ui";
 export type Area = { dong: string; name: string; level: string; rank: number; weight?: number; note?: string; /** rail이면 노선 경로로 그리므로 점선 화살표를 생략 */ via?: "walk" | "rail" };
 /** 지하철 경로: 구간 [역, 다음 역, 호선, 지나가는 이동], 역 좌표 [위도, 경도], 이름을 적을 역 */
 export type Rail = { key: string; stations: Record<string, [number, number]>; segs: [string, string, number, number][]; stops: Record<string, [number, number]>; labels: string[]; /** 시내버스 노선 [위도, 경도]. busSel 노선은 굵게 그리고 번호를 붙인다 */ bus?: { no: string; lines: [number, number][][]; label: [number, number] | null }[]; busSel?: string };
-export type Pin = { lat: number; lng: number; label: string; on?: boolean; id?: string };
+export type Pin = { lat: number; lng: number; label: string; on?: boolean; id?: string; /** 음식 종류 그림(이모지 한 글자) */ icon?: string };
 type Geo = { features: { properties: { code: string; name: string; gu: string; cx: number; cy: number } }[] };
 let geoCache: Promise<Geo> | null = null;
 const loadGeo = (): Promise<Geo> => (geoCache ??= fetch("/data/geo/dongs.geojson").then((r) => r.json() as Promise<Geo>));
@@ -200,11 +200,17 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
         const d = document.createElement("div");
         d.className = `tower-tag${s.tone === "pick" ? " path-pick" : s.tone === "end" ? " tower-tag-sub" : ""}`; d.textContent = s.label;
         d.style.zIndex = "5";
+        // 추천 역은 지도를 가리지 않게 '추천'만 띄우고, 누르면 자세한 내용을 펼친다
+        if (s.tone === "pick") {
+          const full = s.label.replace(/^추천\s*/, "");
+          d.textContent = "추천"; d.title = full; d.setAttribute("role", "button"); d.setAttribute("aria-label", s.label); d.style.cursor = "pointer"; d.style.pointerEvents = "auto";
+          d.onclick = (e) => { e.stopPropagation(); const open = d.dataset.open === "1"; d.dataset.open = open ? "" : "1"; d.textContent = open ? "추천" : `추천 · ${full} ✕`; d.style.zIndex = open ? "5" : "9"; };
+        }
         markers.current.push(new maplibregl.Marker({ element: d, anchor: s.tone === "pick" ? "top" : "bottom", offset: [0, s.tone === "pick" ? 14 : -15] }).setLngLat([s.lng, s.lat]).addTo(m));
       }
       for (const s of pins) {
         const d = document.createElement("button");
-        d.className = `shop-dot${s.on === false ? " off" : ""}`; d.title = s.label; d.setAttribute("aria-label", s.label);
+        d.className = `shop-dot${s.icon ? " food" : ""}${s.on === false ? " off" : ""}`; if (s.icon) d.textContent = s.icon; d.title = s.label; d.setAttribute("aria-label", s.label);
         if (onPin && s.id) d.onclick = () => onPin(s.id!);
         markers.current.push(new maplibregl.Marker({ element: d }).setLngLat([s.lng, s.lat]).addTo(m));
         bounds.extend([s.lng, s.lat]);

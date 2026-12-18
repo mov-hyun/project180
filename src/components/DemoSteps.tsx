@@ -12,7 +12,7 @@ export default function DemoSteps({ at, next: href }: { at: number; /** 다음 �
     <div className="no-print mt-10 rounded-[22px] bg-night-3 p-4">
       <div className="flex items-center gap-2">
         <p className="text-[13px] font-bold text-ink-2">둘러보기 {at}/5</p>
-        <div className="flex flex-1 gap-1">{STEPS.map((s) => <Link key={s.n} href={s.href} aria-label={`${s.n}. ${s.label}`} className="flex-1 py-3"><i className={`block h-2 rounded-full ${s.n <= at ? "bg-navy" : "bg-line"}`} /></Link>)}</div>
+        <div className="flex flex-1 gap-1">{STEPS.map((s) => s.n===4&&!href&&at<4?<span key={s.n} className="flex-1 py-3"><i className="block h-2 rounded-full bg-line"/></span>:<Link key={s.n} href={s.n===4&&href?href:s.href} aria-label={`${s.n}. ${s.label}`} className="flex-1 py-3"><i className={`block h-2 rounded-full ${s.n <= at ? "bg-navy" : "bg-line"}`} /></Link>)}</div>
       </div>
       {next ? <Link href={next.href} className="btn btn-primary mt-3 w-full">다음: {next.label} →</Link> : <Link href="/policy" className="btn btn-primary mt-3 w-full">누가 어떻게 쓰는지 보기 →</Link>}
     </div>
