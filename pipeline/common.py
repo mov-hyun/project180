@@ -53,9 +53,22 @@ def mask(text: str, env: dict | None = None) -> str:
     return text
 
 
+def fix_extended(obj):
+    """가상 상점 시드: 연장 마감이 평소 마감보다 늦지 않으면 평소 마감 + 60분으로 고친다(연장이 아닌 연장영업 방지)."""
+    mins = lambda s: int(s[:2]) * 60 + int(s[3:])
+    for s in (obj.get("items") or []) if isinstance(obj, dict) else []:
+        seed = s.get("seed") if isinstance(s, dict) else None
+        if seed and seed.get("extendedUntil") and s.get("closesAt") and mins(seed["extendedUntil"]) <= mins(s["closesAt"]):
+            m = mins(s["closesAt"]) + 60
+            seed["extendedUntil"] = f"{m // 60:02d}:{m % 60:02d}"
+    return obj
+
+
 def write_json(name: str, obj) -> Path:
     p = OUT / name
     p.parent.mkdir(parents=True, exist_ok=True)
+    if name.startswith("shops"):
+        fix_extended(obj)
     p.write_text(json.dumps(obj, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return p
 

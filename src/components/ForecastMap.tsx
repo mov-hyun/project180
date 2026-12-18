@@ -17,12 +17,13 @@ const FLOW = "#e03131";
 const DASH = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0], [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5]];
 const fillOf = (a: Area) => (a.weight === undefined ? LEVEL_COLOR[a.level] ?? "#d5d9e4" : (STEPS.find(([min]) => a.weight! >= min) ?? STEPS[2])[1]);
 
-export default function ForecastMap({ areas, outline = [], venue, pins = [], className = "h-72", onPin, rail, heat, path, stops, tower, towerTop, towerMax, towerKey, towerInstant }: {
+export default function ForecastMap({ areas, outline = [], venue, pins = [], className = "h-72", onPin, rail, heat, path, stops, pathLegs, xfers, tower, towerTop, towerMax, towerKey, towerInstant }: {
   /** 3D 보기에서 진하게 칠하고 이름표를 붙일 동(예보 상위 5곳). 나머지는 옅게 세우고 마우스를 올리면 이름이 뜬다 */ towerTop?: string[];
   /** 슬라이드바로 시간을 끄는 동안에는 0.6초 움직임 없이 바로 그 높이로 그린다 */ towerInstant?: boolean;
   /** tower 값이 바뀌었는지 가리는 열쇠(공연·시간) */ towerKey?: string;
   /** 시간별 3D 보기: 동 코드 → 그 시간의 증가분(건). 주면 지도를 기울이고 동네를 그 높이로 세운다 */ tower?: Record<string, number>; towerMax?: number;
   /** 실제 음식점 좌표([위도, 경도]). 주면 몰린 자리를 번짐으로 그린다 */ heat?: [number, number][];
+  /** 귀가 경로를 호선별로 나눈 것(노선 색으로 칠한다)과 환승역(태극무늬 환승 표시) */ pathLegs?: { color: string; coords: [number, number][] }[]; xfers?: { lat: number; lng: number; colors: [string, string]; name: string }[];
   /** 귀가 경로([위도, 경도] 순서)와 이름표를 붙일 역 */ path?: [number, number][]; stops?: { lat: number; lng: number; label: string; tone?: "pick" | "end" }[];
   rail?: Rail; areas: Area[]; outline?: string[]; venue: { lat: number; lng: number; name: string }; pins?: Pin[]; className?: string; onPin?: (id: string) => void;
 }) {
@@ -61,8 +62,8 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
           "heatmap-opacity": 0.85 } });
         m.addSource("path", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({ id: "path-case", type: "line", source: "path", filter: ["==", ["geometry-type"], "LineString"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 7 } });
-        m.addLayer({ id: "path-line", type: "line", source: "path", filter: ["==", ["geometry-type"], "LineString"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b7a70", "line-width": 4 } });
-        m.addLayer({ id: "path-stops", type: "circle", source: "path", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 3, "circle-color": "#ffffff", "circle-stroke-color": "#0b7a70", "circle-stroke-width": 1.5 } });
+        m.addLayer({ id: "path-line", type: "line", source: "path", filter: ["==", ["geometry-type"], "LineString"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["coalesce", ["get", "color"], "#0b7a70"], "line-width": 5 } });
+        m.addLayer({ id: "path-stops", type: "circle", source: "path", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 3, "circle-color": "#ffffff", "circle-stroke-color": ["coalesce", ["get", "color"], "#0b7a70"], "circle-stroke-width": 1.5 } });
         m.addSource("bus", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({ id: "bus-line", type: "line", source: "bus", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#2f9e6b", "line-width": 1.6, "line-opacity": 0.75, "line-dasharray": [1, 1.6] } });
         m.addLayer({ id: "bus-sel-case", type: "line", source: "bus", filter: ["==", ["get", "no"], ""], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 6.5 } });
@@ -177,16 +178,28 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
       v.className = "venue-dot"; v.title = venue.name;
       markers.current.push(new maplibregl.Marker({ element: v }).setLngLat([venue.lng, venue.lat]).addTo(m));
       const pth = path ?? [];
-      (m.getSource("path") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: pth.length > 1 ? [
+      const legsOk = (pathLegs ?? []).filter((l) => l.coords.length > 1);
+      (m.getSource("path") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: legsOk.length ? legsOk.flatMap((l) => [
+        { type: "Feature", properties: { color: l.color }, geometry: { type: "LineString", coordinates: l.coords.map(([la, ln]) => [ln, la]) } },
+        ...l.coords.map(([la, ln]) => ({ type: "Feature", properties: { color: l.color }, geometry: { type: "Point", coordinates: [ln, la] } })),
+      ]) : pth.length > 1 ? [
         { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: pth.map(([la, ln]) => [ln, la]) } },
         ...pth.map(([la, ln]) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [ln, la] } })),
       ] : [] } as never);
+      // 환승역: 지하철 노선도의 태극무늬 환승 표시(두 호선 색)
+      for (const x of xfers ?? []) {
+        const d = document.createElement("div");
+        d.className = "xfer-dot"; d.title = `${x.name} 환승`;
+        d.innerHTML = `<svg width="26" height="26" viewBox="-11 -11 22 22" aria-hidden="true"><circle r="10.5" fill="#fff"/><path d="M-8 0A8 8 0 0 1 8 0A4 4 0 0 1 0 0A4 4 0 0 0 -8 0Z" fill="${x.colors[0]}"/><path d="M8 0A8 8 0 0 1 -8 0A4 4 0 0 1 0 0A4 4 0 0 0 8 0Z" fill="${x.colors[1]}"/><circle r="10" fill="none" stroke="#191f28" stroke-width="1"/></svg>`;
+        d.style.zIndex = "6";
+        markers.current.push(new maplibregl.Marker({ element: d }).setLngLat([x.lng, x.lat]).addTo(m));
+      }
       for (const [la, ln] of pth) bounds.extend([ln, la]);
       for (const s of stops ?? []) {
         const d = document.createElement("div");
         d.className = `tower-tag${s.tone === "pick" ? " path-pick" : s.tone === "end" ? " tower-tag-sub" : ""}`; d.textContent = s.label;
         d.style.zIndex = "5";
-        markers.current.push(new maplibregl.Marker({ element: d, anchor: s.tone === "pick" ? "top" : "bottom", offset: [0, s.tone === "pick" ? 10 : -8] }).setLngLat([s.lng, s.lat]).addTo(m));
+        markers.current.push(new maplibregl.Marker({ element: d, anchor: s.tone === "pick" ? "top" : "bottom", offset: [0, s.tone === "pick" ? 14 : -15] }).setLngLat([s.lng, s.lat]).addTo(m));
       }
       for (const s of pins) {
         const d = document.createElement("button");
@@ -198,7 +211,7 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
       m.fitBounds(bounds, { padding: narrow ? { top: 56, bottom: 40, left: 36, right: 36 } : { top: 60, bottom: 44, left: 70, right: 70 }, maxZoom: pins.length ? 15 : 13, duration: 500 });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, JSON.stringify(areas), JSON.stringify(outline), JSON.stringify(pins), JSON.stringify(path), JSON.stringify(stops), venue.lat, venue.lng, rail?.key]);
+  }, [ready, JSON.stringify(areas), JSON.stringify(outline), JSON.stringify(pins), JSON.stringify(path), JSON.stringify(pathLegs), JSON.stringify(xfers), JSON.stringify(stops), venue.lat, venue.lng, rail?.key]);
 
   // 실제 음식점이 몰린 자리
   useEffect(() => {

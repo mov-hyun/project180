@@ -5,8 +5,9 @@ const STEPS = [
   { n: 4, href: "/merchant#qr", label: "QR 방문 확인" }, { n: 5, href: "/report", label: "다음 날 리포트" },
 ];
 /** 심사·시연용: 지금 몇 번째인지와 다음 화면 */
-export default function DemoSteps({ at }: { at: number }) {
-  const next = STEPS.find((s) => s.n === at + 1);
+export default function DemoSteps({ at, next: href }: { at: number; /** 다음 단계로 갈 주소를 바꿀 때(고른 가게의 방문 확인 화면 등) */ next?: string }) {
+  const found = STEPS.find((s) => s.n === at + 1);
+  const next = found && href ? { ...found, href } : found;
   return (
     <div className="no-print mt-10 rounded-[22px] bg-night-3 p-4">
       <div className="flex items-center gap-2">

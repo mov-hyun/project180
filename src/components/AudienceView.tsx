@@ -4,7 +4,7 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Ev, Home, Shop, Station, Transit } from "@/lib/types";
-import { budgetMin, dowKey, endMin, fmtMin, fmtMult, kClock, kDate, planFor, planMid, toMin, walkMin, type StayPlan } from "@/lib/calc";
+import { budgetMin, dowKey, encoreOdds, encoreRange, endMin, fmtMin, fmtMult, kClock, kDate, planFor, planMid, toMin, walkMin, type StayPlan } from "@/lib/calc";
 import { aggregate, arriveAt } from "@/lib/agg";
 import { useEvent, VENUE_POS } from "@/lib/event";
 import { actions, useStore } from "@/lib/store";
@@ -14,7 +14,7 @@ import PosterStrip from "./PosterStrip";
 import LiveTrains from "./LiveTrains";
 import EatsStrip, { rankStops, type Eats, type StopInfo } from "./EatsStrip";
 import { routeLegs, type RailNet } from "@/lib/railpath";
-import { DirFriend, dirOf, Hechi, Icon, Section, Tag, More, SwapNote } from "./ui";
+import { DirFriend, dirOf, Hechi, Icon, Section, Tag, More, SwapNote, LINE_COLOR } from "./ui";
 
 const ForecastMap = dynamic(() => import("./ForecastMap"), { ssr: false, loading: () => <div className="h-56 animate-pulse rounded-[22px] bg-night-3" /> });
 const QUICK = ["강남", "홍대입구", "노원", "서울역", "사당", "천호", "고속터미널", "김포공항"];
@@ -61,8 +61,10 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
   const V = venues[ev0.venue] ?? venues["KSPO DOME"];
   const shops = V.shops, stations = V.stations;
   // 끝나는 시각 기준: 공식(또는 가정) 종료 / 앵콜 포함 예상. 앵콜 기준을 고르면 머무는 시간·막차·가게 목록을 모두 그 시각으로 다시 계산한다
-  const [byEncore, setByEncore] = useState(false);
+  // 기본은 앵콜 포함 예상(늦게 끝나는 쪽): 일찍 끝날 줄 알고 움직였다가 막차를 놓치는 쪽이 더 큰 손해라서
+  const [encPick, setByEncore] = useState<boolean>();
   const encoreEnd = ev0.encore && ev0.encore.endMin > endMin(ev0) ? ev0.encore.endMin : null;
+  const byEncore = (encPick ?? true) && encoreEnd !== null;
   const ev: Ev = byEncore && encoreEnd ? { ...ev0, durationMin: encoreEnd - toMin(ev0.start), endAssumed: true } : ev0;
   const games = events.filter((e) => e.type === "baseball");
   const st = useStore();
@@ -82,7 +84,8 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
   const anyStop: Hub | undefined = mode === "bus" && st.via?.hub?.startsWith("st:") ? { id: st.via.hub, label: `${st.via.hub.slice(3)}역 정류장`, station: st.via.hub.slice(3), board: 10 } : undefined;
   const hub = anyStop ?? hubs.find((h) => h.id === st.via?.hub) ?? hubs[0];
   const dep = st.via?.dep;
-  const homeName = mode === "subway" ? st.home ?? "" : hub.label;
+  const homeName = mode === "subway" ? st.home ?? "강남" : hub.label;   // 처음 온 사람에게는 강남역을 예시로 보여 준다
+  const demoHome = mode === "subway" && st.home === undefined;
   const dk = dowKey(ev);
   const home: Home | undefined = !transit ? undefined : mode === "subway" ? transit.homes.find((h) => h.station === homeName) : dep ? viaHome(transit, hub, dep, dk) : undefined;
   // 프로야구는 지난 경기 기록으로 보므로, 시연용 가게 등록을 경기일처럼 붙인다
@@ -103,7 +106,7 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
   // 가는 길(지하철로 지나가는 역 주변) / 공연장 근처(걸어서)
   const wayN = ok.filter((p) => p.r.shop.via).length;
   const nearN = ok.length - wayN;
-  const side = where ?? (wayN ? "way" : "near");
+  const side = where ?? (ok.some((p) => p.r.local && !p.r.shop.via) ? "near" : wayN ? "way" : "near");
   const sideOk = ok.filter((p) => (side === "way") === !!p.r.shop.via);
   const wayVia = ok.find((p) => p.r.shop.via)?.r.shop.via;
   const wayDir = wayVia ? dirOf(VENUE_POS[ev.venue], wayVia) : null;
@@ -145,9 +148,14 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
   const legs = net && bestOpt && boardName && dest ? routeLegs(net, boardName, dest, bestOpt.route) : null;
   const pathNames = legs ? legs.flatMap((l, i) => (i ? l.stops.slice(1) : l.stops)) : [];
   const path = net ? pathNames.map((s) => net.stations[s]).filter(Boolean) : [];
+  // 호선별로 나눈 경로(노선 색)와 환승역
+  const lineColor = (l: string) => LINE_COLOR[Number(l)] ?? "#0b7a70";
+  const pathLegs = net && legs ? legs.map((l) => ({ color: lineColor(l.line), coords: l.stops.map((s) => net.stations[s]).filter(Boolean) })) : [];
+  const xfers = net && legs ? legs.slice(1).map((l, i) => ({ name: l.stops[0], lat: net.stations[l.stops[0]]?.[0], lng: net.stations[l.stops[0]]?.[1], colors: [lineColor(legs[i].line), lineColor(l.line)] as [string, string] })).filter((x) => x.lat !== undefined) : [];
   // 길목 역 정보: 도착 예보, 거기서 집까지, 지금 갈 수 있는 참여 가게 수
   const midNames = Object.keys(home?.mid ?? {});
-  const stopInfo: Record<string, StopInfo> = Object.fromEntries(midNames.map((s) => [`mid:${s}`, { inc: midCrowd[ev.id]?.[s], toHome: home?.mid?.[s]?.[3], shops: ok.filter((p) => p.r.shop.via?.station === s).length, onPath: pathNames.includes(s) }]));
+  const xferNames = legs ? legs.slice(1).map((l) => l.stops[0]) : [];   // 갈아타는 역: 어차피 내리는 곳
+  const stopInfo: Record<string, StopInfo> = Object.fromEntries(midNames.map((s) => [`mid:${s}`, { inc: midCrowd[ev.id]?.[s], toHome: home?.mid?.[s]?.[3], shops: ok.filter((p) => p.r.shop.via?.station === s).length, onPath: legs ? pathNames.includes(s) : undefined, xfer: xferNames.includes(s) }]));
   const ranked = eats ? rankStops(eats, midNames.map((s) => `mid:${s}`), stopInfo) : [];
   const stops = net && legs ? [
     ...legs.slice(1).map((l) => l.stops[0]).filter((s) => net.stations[s] && ranked[0]?.p.id !== `mid:${s}`).map((s) => ({ lat: net.stations[s][0], lng: net.stations[s][1], label: `${s} 환승` })),
@@ -157,19 +165,22 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
   const showShop = (id: string) => {
     const p = ok.find((x) => x.r.shop.id === id);
     if (!p) return;
-    setWhere(p.r.shop.via ? "way" : "near"); setTheme("all");
+    setWhere(p.r.shop.via ? "way" : "near"); setTheme("all"); setMore(true);
     setTimeout(() => document.getElementById(`shop-${id}`)?.scrollIntoView({ behavior: "smooth", block: "start" }), 120);
   };
+  const tx = (s: string) => (game ? s.replaceAll("공연", "경기").replaceAll("앵콜", "9회말") : s);
   const matches = transit && q.trim() ? transit.homes.filter((h) => h.station.includes(q.trim())).slice(0, 8) : [];
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-xl lg:grid lg:max-w-none lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-x-10">
+      {/* PC에서는 왼쪽 칸 */}
+      <div className="min-w-0">
       <div className="flex items-center gap-3">
         <Hechi pose="run" h={92} />
         <div><h1 className="text-[22px] font-extrabold leading-8 tracking-tight">{`${W} 끝나고,`}<br />막차 전에 어디 들를까요?</h1></div>
       </div>
       <p className="mt-2 text-[14px] text-ink-2">집에 가는 방법만 알려 주세요.</p>
-      <div className="mt-5"><PosterStrip className="" posters={posters} events={events} current={ev0} now={now} onPick={(id) => { setByEncore(false); setEvent(id); }} games={games} hint="KSPO DOME · 고척스카이돔 · 옆으로 넘겨 보세요" />{swappedFrom && <SwapNote from={swappedFrom} to={ev0} what="가게 고르기" />}</div>
+      <div className="mt-5"><PosterStrip className="" posters={posters} events={events} current={ev0} now={now} onPick={(id) => { setByEncore(undefined); setEvent(id); }} games={games} hint="KSPO DOME · 고척스카이돔 · 옆으로 넘겨 보세요" />{swappedFrom && <SwapNote from={swappedFrom} to={ev0} what="가게 고르기" />}</div>
 
       <div className="mt-4">
         <p className="label">무엇을 타고 가세요?</p>
@@ -217,6 +228,7 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
         <div className="mt-2 flex flex-wrap gap-2">
           {QUICK.map((n) => <button key={n} type="button" aria-pressed={homeName === n} onClick={() => actions.set({ home: n })} className="chip min-h-[44px] px-3.5 text-[14px]">{n}</button>)}
         </div>
+        {demoHome && <p className="mt-2 text-[13px] text-ink-2">예시로 <b className="text-ink">강남역</b>을 골라 두었습니다. 내 역을 누르거나 찾아 보세요.</p>}
         {err && <p className="mt-3 rounded-2xl bg-[#fdecec] p-4 text-[14px] text-warn">막차 자료를 불러오지 못했습니다. 새로고침해 주세요.</p>}
       </div>}
       {mode !== "subway" && err && <p className="mt-3 rounded-2xl bg-[#fdecec] p-4 text-[14px] text-warn">교통 자료를 불러오지 못했습니다. 새로고침해 주세요.</p>}
@@ -227,19 +239,24 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
         <section className="rise mt-6 rounded-[28px] bg-deep p-6 text-white">
           <p className="text-[14px] font-bold text-white">{mode === "subway" ? `${homeName}역까지 · ${kDate(ev.date, ev.weekday)} ${DOW_LABEL[dk]} 막차 기준` : `${hub.label} · ${kClock(dep!)} 차 기준`}</p>
           <Weather ev={ev} tone="dark" className="mt-2" />
-          {budget >= 15 ? (
-            <>
+          {budget >= 15 && best ? (
+            <div className="mt-2">
+              <p className="text-[13px] font-semibold text-white/70">늦어도 이 시각에는 가게에서 일어나세요</p>
+              <h2 className="num text-[38px] font-extrabold leading-[1.2] text-lamp">{kClock(best.leaveShop)}</h2>
+              <p className="num text-[13px] leading-5 text-white/75">{ref!.r.shop.name} 기준{ref!.r.confirmed ? "" : "(연장되면)"} · {`${W} 끝나고 `}<b className="text-white">{Math.floor(budget / 5) * 5}분 여유</b></p>
+            </div>
+          ) : budget >= 15 ? (
               <h2 className="mt-2 text-[19px] font-extrabold leading-tight">{`${W} 끝나고 `}<span className="num text-[42px] font-extrabold leading-none lampmark">{Math.floor(budget / 5) * 5}</span>분 여유</h2>
-              {encoreEnd && (
+          ) : !gone ? <h2 className="mt-2 text-[22px] font-extrabold">{byEncore ? "앵콜까지 보면 바로 귀가를 권합니다" : "오늘은 바로 귀가를 권합니다"}</h2>
+            : <h2 className="mt-2 text-[20px] font-extrabold leading-8">{mode === "subway" ? `${WI} 끝나면 ${homeName}역 막차는 이미 떠납니다` : `${kClock(dep!)} 차는 ${WI} 끝난 뒤에 타기 어렵습니다`}</h2>}
+              {encoreEnd && (<>
                 <div className="mt-3 flex gap-1.5 rounded-2xl bg-white/10 p-1" role="group" aria-label="끝나는 시각 기준">
-                  {([[false, ev0.endAssumed ? "예상 종료" : "공식 종료", endMin(ev0)], [true, "앵콜까지(비공식 추정)", encoreEnd]] as [boolean, string, number][]).map(([k, l, m]) => (
+                  {([[true, "앵콜까지(비공식 추정)", encoreEnd], [false, ev0.endAssumed ? "추정 종료대로면" : "공식 종료대로면", endMin(ev0)]] as [boolean, string, number][]).map(([k, l, m]) => (
                     <button key={l} type="button" aria-pressed={byEncore === k} onClick={() => setByEncore(k)} className="num min-h-[44px] flex-1 rounded-xl px-2 text-[12px] font-semibold leading-4 text-white/70 aria-pressed:bg-lamp aria-pressed:font-extrabold aria-pressed:text-deep">{l}<b className="block text-[14px]">{kClock(m)}</b></button>
                   ))}
                 </div>
-              )}
-            </>
-          ) : !gone ? <h2 className="mt-2 text-[22px] font-extrabold">오늘은 바로 귀가를 권합니다</h2>
-            : <h2 className="mt-2 text-[20px] font-extrabold leading-8">{mode === "subway" ? `${WI} 끝나면 ${homeName}역 막차는 이미 떠납니다` : `${kClock(dep!)} 차는 ${WI} 끝난 뒤에 타기 어렵습니다`}</h2>}
+                <p className="num mt-1.5 text-[12px] leading-5 text-white/65">{ev0.artist} <b className="text-lamp">{encoreOdds(ev0)}</b>{encoreRange(ev0) && <> · 지난 공연 길이 {encoreRange(ev0)}</>}</p>
+              </>)}
           {budget < 15 && mode !== "subway" && <p className="mt-2 text-[15px] leading-7 text-white/85">{WN} {kClock(end)}쯤 끝납니다. {hub.station && anyPlan ? `${anyPlan.station.name}역에서 ${hub.label}까지 지하철로 약 ${anyPlan.rideMin}분, 타는 곳까지 ${hub.board}분을 잡았습니다. ` : ""}{gone ? "더 늦은 차가 있는지 확인하세요." : "가게에 들르지 말고 바로 가세요."}</p>}
           {budget < 15 && mode === "subway" && anyPlan && <p className="mt-2 text-[15px] leading-7 text-white/85">{anyPlan.station.name}역 막차는 <b className="text-white">{kClock(anyPlan.lastDeparture)}</b>, {WN} {kClock(end)}쯤 끝납니다. {gone ? "버스나 다른 교통편을 미리 확인하세요." : "가게에 들르지 말고 바로 역으로 가세요."}</p>}
           {crowd[ev.id] && budget >= 15 && (
@@ -251,9 +268,9 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
           {best && (
             <>
               <ol className="mt-5 space-y-0">
-                {([[kClock(end), `${W} 끝${ev.endAssumed ? "(추정)" : ""}`], [kClock(end + 15), `${WP} 빠져나옴`], [kClock(best.leaveShop), `${ref!.r.shop.name}에서 일어날 시간${ref!.r.confirmed ? "" : "(연장되면)"}`], ...(mode === "subway" ? [[kClock(best.lastDeparture), `${best.station.name}역 막차`]] : hub.station ? [[kClock(best.lastDeparture), `${best.station.name}역에서 지하철 탑승`], [kClock(dep!), `${hub.label} 출발`]] : [[kClock(dep!), "정류장에서 버스 탑승"]])] as [string, string][]).map(([t, l], i, arr) => (
+                {([[kClock(end), byEncore ? "앵콜까지 끝(비공식 추정)" : `${W} 끝${ev.endAssumed ? "(추정)" : ""}`, byEncore ? "encore" : game ? "dome" : "curtain"], [kClock(end + 15), `${WP} 빠져나옴`, "walk"], [kClock(best.leaveShop), `${ref!.r.shop.name}에서 일어날 시간${ref!.r.confirmed ? "" : "(연장되면)"}`, "meal"], ...(mode === "subway" ? [[kClock(best.lastDeparture), `${best.station.name}역 막차`, "last-train"]] : hub.station ? [[kClock(best.lastDeparture), `${best.station.name}역에서 지하철 탑승`, "station"], [kClock(dep!), `${hub.label} 출발`, /터미널/.test(hub.label) ? "express-bus" : "ktx"]] : [[kClock(dep!), "정류장에서 버스 탑승", "city-bus"]])] as [string, string, string][]).map(([t, l, ic], i, arr) => (
                   <li key={l} className="flex items-center gap-3">
-                    <span className="flex flex-col items-center self-stretch"><i className={`mt-[9px] h-3 w-3 shrink-0 rounded-full ${i === arr.length - 1 ? "bg-lamp" : "bg-white/50"}`} />{i < arr.length - 1 && <i className="w-0.5 flex-1 bg-white/20" />}</span>
+                    <span className="flex flex-col items-center self-stretch"><span className={`mt-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${i === arr.length - 1 ? "bg-lamp" : "bg-white"}`}><Icon name={ic} size={24} /></span>{i < arr.length - 1 && <i className="min-h-2 w-0.5 flex-1 bg-white/20" />}</span>
                     <span className="num w-[108px] py-1.5 text-[16px] font-extrabold">{t}</span><span className="text-[15px] text-white/80">{l}</span>
                   </li>
                 ))}
@@ -265,14 +282,25 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
       )}
 
       {home && <LiveTrains station={boardName ?? stations[0].name} line={legs?.[0]?.line} toward={legs?.[0]?.stops[1]} className="mt-6" />}
+      </div>
+      {/* PC에서는 오른쪽 칸 */}
+      <div className="min-w-0 lg:[&>section:first-child]:mt-0">
+      {!home && <p className="hidden rounded-2xl border border-dashed border-line p-6 text-[14px] text-ink-3 lg:block">집에 가는 역을 고르면 막차 전에 들를 수 있는 가게가 여기에 나옵니다.</p>}
       {home && (
-        <Section title={`지금 갈 수 있는 가게 ${ok.length}곳`} right={<Tag tone="demo">가상 상점</Tag>}>
-          <div className="mb-3 flex items-center gap-3">
+        <Section icon="shop" title={`지금 갈 수 있는 가게 ${ok.length}곳`} right={<Tag tone="demo">가상 상점</Tag>}>
+          {ok.length === 0 && (
+            <div className="card p-5">
+              <p className="text-[16px] font-extrabold leading-7">{byEncore ? "앵콜까지 보면 들를 시간이 없습니다" : "이 시간 안에 들를 수 있는 가게가 없습니다"}</p>
+              <p className="mt-1 text-[14px] leading-6 text-ink-2">{byEncore ? `끝나면 바로 역으로 가세요. ${ev0.endAssumed ? "추정" : "공식"} 종료 시각(${kClock(endMin(ev0))})에 끝나면 시간이 더 납니다.` : `다른 역이나 ${game ? "경기를" : "공연을"} 골라 보세요.`}</p>
+              {byEncore && <button type="button" className="btn btn-ghost mt-3 w-full" onClick={() => setByEncore(false)}>{ev0.endAssumed ? "추정" : "공식"} 종료 기준으로 보기</button>}
+            </div>
+          )}
+          {ok.length > 0 && <div className="mb-3 flex items-center gap-3">
             <span className="flex items-center gap-2 text-[15px] font-extrabold"><Icon name="crowd" size={32} />몇 명이서 가세요?</span>
             <div className="flex flex-1 justify-end gap-1.5">{[1, 2, 3, 4].map((k) => <button key={k} type="button" aria-pressed={party === k} className="chip min-h-[44px] w-12 px-0" onClick={() => setParty(k)}>{k}</button>)}</div>
-          </div>
-          <AiPick eventId={ev.id} home={homeName} party={party} onShow={showShop}
-            cands={ok.map(({ r, plan }) => { const v = r.shop.via; return { id: r.shop.id, name: r.shop.name, stay: Math.floor(plan.stayMin), route: v ? `${v.board}역 → 지하철 ${v.rideMin}분 → ${v.station}역 → 걸어서 ${r.shop.walkMinToStation}분 · 먹고 집까지 ${plan.rideMin}분` : `${WP} → 걸어서 ${r.shop.walkMinFromVenue}분 · 먹고 집까지 ${plan.rideMin}분` }; })} />
+          </div>}
+          {ok.length > 0 && <AiPick eventId={ev.id} home={homeName} party={party} onShow={showShop}
+            cands={ok.map(({ r, plan }) => { const v = r.shop.via; return { id: r.shop.id, name: r.shop.name, stay: Math.floor(plan.stayMin), route: v ? `${v.board}역 → 지하철 ${v.rideMin}분 → ${v.station}역 → 걸어서 ${r.shop.walkMinToStation}분 · 먹고 집까지 ${plan.rideMin}분` : `${WP} → 걸어서 ${r.shop.walkMinFromVenue}분 · 먹고 집까지 ${plan.rideMin}분` }; })} />}
           {orphans.length > 0 && (
             <ul className="mb-3 space-y-2">
               {orphans.map((s) => { const sh = shops.find((x) => x.id === s.shopId); return (
@@ -314,14 +342,15 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
               ))}
             </div>
           )}
-          {legs && bestOpt && <p className="mb-2 text-[13px] leading-5 text-ink-2"><b className="text-ink">{dest}까지</b> · {legs[0].stops[0]}역까지 걸어서 <b className="num text-ink">{toBoard(bestOpt.boarding)}분</b> · {bestOpt.route} <b className="num text-ink">{bestOpt.rideMin}분</b> · 지도의 초록 선</p>}
-          {eats && <EatsStrip className="mb-3" eats={eats} info={stopInfo} title={side === "way" ? "어느 역에서 내릴까" : "어디에 식당이 몰려 있나"} ids={side === "way" ? midNames.map((s) => `mid:${s}`) : [ev.venue === "KSPO DOME" ? "near" : `near:${ev.venue}`, ...midNames.map((s) => `mid:${s}`)]} />}
-          {shown.length > 0 && <ForecastMap areas={[]} heat={heat} path={path} stops={stops} venue={{ ...VENUE_POS[ev.venue], name: ev.venue }} pins={shown.map((p) => ({ lat: p.r.shop.lat, lng: p.r.shop.lng, label: p.r.shop.name, id: p.r.shop.id }))} onPin={showShop} className="h-80" />}
+          {legs && bestOpt && <p className="mb-2 text-[13px] leading-5 text-ink-2"><b className="text-ink">{dest}까지</b> · {legs[0].stops[0]}역까지 걸어서 <b className="num text-ink">{toBoard(bestOpt.boarding)}분</b> · {bestOpt.route} <b className="num text-ink">{bestOpt.rideMin}분</b> · 지도의 노선 색 선</p>}
+          {eats && ok.length > 0 && <EatsStrip className="mb-3" eats={eats} info={stopInfo} title={side === "way" ? "어느 역에서 내릴까" : "어디에 식당이 몰려 있나"} ids={side === "way" ? midNames.map((s) => `mid:${s}`) : [ev.venue === "KSPO DOME" ? "near" : `near:${ev.venue}`, ...midNames.map((s) => `mid:${s}`)]} />}
+          {shown.length > 0 && <ForecastMap areas={[]} heat={heat} path={path} pathLegs={pathLegs} xfers={xfers} stops={stops} venue={{ ...VENUE_POS[ev.venue], name: ev.venue }} pins={shown.map((p) => ({ lat: p.r.shop.lat, lng: p.r.shop.lng, label: p.r.shop.name, id: p.r.shop.id }))} onPin={showShop} className="h-80" />}
           {shown.length > 0 && (
             <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-2">
               <span className="flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-full border-2 border-white bg-navy shadow-[0_0_0_1px_rgba(2,32,71,.25)]" aria-hidden />참여 가게(누르면 아래 목록으로)</span>
               {heat && <span className="flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-full bg-[rgba(124,92,214,0.45)]" aria-hidden />실제 식당이 몰린 자리</span>}
-              {path.length > 1 && <span className="flex items-center gap-1.5"><i className="inline-block h-1 w-5 rounded-full bg-mint" aria-hidden />내 귀가 경로</span>}
+              {legs && legs.length > 0 && <span className="flex items-center gap-1.5">{[...new Set(legs.map((l) => l.line))].map((l) => <span key={l} className="flex items-center gap-1"><i className="inline-block h-1.5 w-5 rounded-full" style={{ background: lineColor(l) }} aria-hidden /><b className="num">{l}호선</b></span>)}내 귀가 경로</span>}
+              {xfers.length > 0 && <span className="flex items-center gap-1.5"><svg width="14" height="14" viewBox="-11 -11 22 22" aria-hidden><circle r="10.5" fill="#fff" /><path d="M-8 0A8 8 0 0 1 8 0A4 4 0 0 1 0 0A4 4 0 0 0 -8 0Z" fill={xfers[0].colors[0]} /><path d="M8 0A8 8 0 0 1 -8 0A4 4 0 0 1 0 0A4 4 0 0 0 8 0Z" fill={xfers[0].colors[1]} /><circle r="10" fill="none" stroke="#191f28" strokeWidth="1" /></svg>환승역</span>}
             </p>
           )}
           <ul className="mt-3 space-y-3">
@@ -344,29 +373,30 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
                         ? <p className="text-[13px] leading-5 text-ink-2">{r.shop.category} · {via.board}역에서 지하철 <b className="num text-ink">{via.rideMin}분</b> · {via.station}역 걸어서 <b className="num text-ink">{r.shop.walkMinToStation}분</b></p>
                         : <p className="text-[13px] leading-5 text-ink-2">{r.shop.category} {` · 걸어서 ${WP} `}<b className="num text-ink">{r.shop.walkMinFromVenue}분</b> · {r.shop.nearStation}역 <b className="num text-ink">{r.shop.walkMinToStation}분</b>{r.shop.nearBus ? <> · 버스 <b className="num text-ink">{r.shop.nearBus.walkMin}분</b></> : null}</p>}
                       {r.mainMenu && <p className="text-[13px] leading-5 text-ink-2"><b className="text-ink">{r.mainMenu}</b>{r.price && <span className="num"> {r.price}</span>}</p>}
-                      <p className="text-[13px] leading-5 text-ink-2">{r.extendedUntil ? (r.confirmed ? <b className="text-navy">{kClock(toMin(r.extendedUntil))}까지 연장 영업</b> : <>인원이 모이면 <b className="text-ink">{kClock(toMin(r.extendedUntil))}까지</b></>) : `${kClock(toMin(r.shop.closesAt))}까지 영업`}</p>
+                      <p className="text-[13px] leading-5 text-ink-2">{r.extendedUntil ? (r.confirmed ? <b className="text-ink">{kClock(toMin(r.extendedUntil))}까지 연장 영업</b> : <><b className="text-ink">{r.minPeople}명</b>이 고르면 <b className="text-ink">{kClock(toMin(r.extendedUntil))}까지</b>{toMin(r.extendedUntil) > toMin(r.shop.closesAt) && <> · 아니면 {kClock(toMin(r.shop.closesAt))}까지</>}</>) : `${kClock(toMin(r.shop.closesAt))}까지 영업`}</p>
                     </div>
                   </div>
                   {(r.specialMenu || r.ticketSet || via) && (
                     <div className="mt-2.5 flex flex-wrap gap-1.5 text-[13px]">
-                      {r.specialMenu && <span className="rounded-full bg-night-3 px-2.5 py-1 text-ink-2">그날만 <b className="text-ink">{r.specialMenu}</b></span>}
-                      {r.ticketSet && <span className="rounded-full bg-pink-2 px-2.5 py-1 font-bold text-white">티켓 보여 주면 {r.ticketSet}</span>}
-                      {via && <span className="rounded-full bg-mint-tint px-2.5 py-1 text-mint">여기서 집까지 <b className="num">{plan.rideMin}분</b></span>}
+                      {r.specialMenu && <span className="rounded-full bg-night-3 px-2.5 py-1 text-ink-2">그날만 <b className="text-ink">{tx(r.specialMenu)}</b></span>}
+                      {r.ticketSet && <span className="rounded-full bg-pink-2 px-2.5 py-1 font-bold text-white">티켓 보여 주면 {tx(r.ticketSet)}</span>}
+                      {via && <span className="rounded-full bg-night-3 px-2.5 py-1 text-ink-2">여기서 집까지 <b className="num text-ink">{plan.rideMin}분</b></span>}
                     </div>
                   )}
                   {r.minPeople > 0 && (
                     <div className="mt-3">
                       <div className="h-2.5 overflow-hidden rounded-full bg-night-3"><div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, (r.preselect / r.minPeople) * 100)}%`, background: r.confirmed ? "#0c8f5a" : "#2468f2" }} /></div>
-                      <p className="mt-1 text-[13px] font-bold">{r.confirmed ? <span className="text-ok">연장영업 확정 · {r.preselect}명이 골랐습니다</span> : <span>{r.need}명 더 모이면 늦게까지 엽니다 <span className="font-medium text-ink-3">({r.preselect}/{r.minPeople}명)</span></span>}</p>
+                      <p className="mt-1 text-[13px] font-bold">{r.confirmed ? <span className="text-ok">연장영업 확정 · {r.preselect}명이 골랐습니다</span> : <span>{r.need}명만 더 고르면 연장 확정 <span className="font-medium text-ink-3">({r.preselect}/{r.minPeople}명)</span></span>}</p>
                     </div>
                   )}
                   {sel ? (
                     <div className="mt-4 rounded-2xl bg-night-3 p-4">
                       <p className="text-[14px] font-bold text-ink-2">{sel.visitedAt ? "방문 확인 완료" : `${sel.people ?? 1}명 · ${kClock(sel.arriveAt ?? plan.arriveShop)} 도착 예정으로 알렸습니다`}</p>
-                      <p className="num mt-1 text-[25px] font-extrabold tracking-[0.18em]">{sel.code}</p>
+                      <p className="num mt-1 text-[25px] font-extrabold tracking-[0.18em]"><span className="mr-2 align-middle text-[12px] font-semibold tracking-normal text-ink-3">방문 코드</span>{sel.code}</p>
+                      {!sel.visitedAt && <p className="mt-1 text-[13px] leading-5 text-ink-2">가게에 도착하면 {r.ticketSet ? "티켓을 보여 주고, " : ""}가게에 붙은 QR을 찍어 ‘왔어요’를 누르세요.</p>}
                       {!sel.visitedAt && (
                         <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                          <Link href={`/visit?s=${r.shop.id}&e=${ev.id}`} className="btn btn-primary">가게 QR 찍기</Link>
+                          <Link href={`/visit?s=${r.shop.id}&e=${ev.id}`} className="btn btn-primary">QR 찍은 화면 보기</Link>
                           <button type="button" className="btn btn-ghost bg-white" onClick={() => actions.cancel(sel.id)}>취소</button>
                         </div>
                       )}
@@ -382,11 +412,11 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
           </ul>
           {!more && !picked && shown.length > 5 && <button type="button" className="btn btn-ghost mt-3 w-full" onClick={() => setMore(true)}>가게 {shown.length - 5}곳 더 보기</button>}
           {ok.length > 0 && shown.length === 0 && <p className="card p-5 text-[14px]">이쪽에는 지금 갈 수 있는 가게가 없습니다.</p>}
-          {ok.length === 0 && <p className="card p-5">이 시간 안에 들를 수 있는 가게가 없습니다. 다른 역이나 {game ? "경기를" : "공연을"} 골라 보세요.</p>}
           {plans.length > ok.length && <p className="mt-3 text-[13px] text-ink-3">막차·영업 시간이 맞지 않아 뺀 가게 {plans.length - ok.length}곳</p>}
         </Section>
       )}
-      <DemoSteps at={3} />
+      </div>
+      <div className="lg:col-span-2 lg:mx-auto lg:w-full lg:max-w-xl"><DemoSteps at={3} next={(mine.find((s) => !s.visitedAt)?.shopId ?? ok[0]?.r.shop.id) ? `/visit?s=${mine.find((s) => !s.visitedAt)?.shopId ?? ok[0].r.shop.id}&e=${ev.id}` : undefined} /></div>
     </div>
   );
 }

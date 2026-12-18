@@ -6,7 +6,7 @@ import { kDate } from "@/lib/calc";
 import { actions, useMounted, useStore } from "@/lib/store";
 import { Hechi } from "./ui";
 
-type E = { id: string; artist: string; date: string; weekday: string };
+type E = { id: string; artist: string; date: string; weekday: string; game?: boolean };
 type S = { id: string; name: string; category: string; dong: string; dongName: string; ticket?: string };
 export default function VisitView({ events, shops }: { events: E[]; shops: S[] }) {
   const sp = useSearchParams();
@@ -24,10 +24,10 @@ export default function VisitView({ events, shops }: { events: E[]; shops: S[] }
   return (
     <div className="mx-auto max-w-md">
       <div className="card p-7 text-center">
-        <p className="text-[14px] font-bold text-ink-2">{kDate(ev.date, ev.weekday)} {ev.artist} 공연</p>
+        <p className="text-[14px] font-bold text-ink-2">{kDate(ev.date, ev.weekday)} {ev.artist}{ev.game ? "" : " 공연"}</p>
         <h1 className="mt-1 text-[25px] font-extrabold tracking-tight">{shop.name}</h1>
         <p className="text-[14px] text-ink-3">{shop.category} · {shop.dongName} · 가상 상점</p>
-        {ticket && <p className="mt-4 rounded-2xl bg-tint px-4 py-3 text-[14px] leading-6 text-ink-2">오늘 공연 티켓을 사장님께 보여 주세요<br /><b className="text-[16px] text-navy">{ticket}</b></p>}
+        {ticket && <p className="mt-4 rounded-2xl bg-tint px-4 py-3 text-[14px] leading-6 text-ink-2">오늘 {ev.game ? "경기" : "공연"} 티켓을 사장님께 보여 주세요<br /><b className="text-[16px] text-navy">{ticket}</b></p>}
         {!done ? (
           <>
             <p className="mt-6 text-[15px] font-semibold">{mounted && sel ? <>미리 고르신 가게입니다<br /><b className="num text-[22px] tracking-[0.18em]">{sel.code}</b></> : "미리 고르지 않고 오셨네요. 그래도 괜찮습니다."}</p>

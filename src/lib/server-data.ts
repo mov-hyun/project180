@@ -1,14 +1,26 @@
 import "server-only";
 import fs from "node:fs";
 import path from "node:path";
-import type { Audience, DongStat, Ev, Forecast, Meta, Prep, Routes, ShopsFile, Transit, Validation } from "./types";
+import { expEnd } from "./calc";
+import type { Audience, DongStat, Ev, Forecast, LivePop, Meta, Prep, Routes, ShopsFile, Transit, Validation } from "./types";
 
 function read<T>(name: string): T {
   return JSON.parse(fs.readFileSync(path.join(process.cwd(), "public", "data", name), "utf-8")) as T;
 }
 export const getEvents = () => read<{ events: Ev[] }>("events.json").events;
-export const getForecasts = () => read<{ validation: Validation; forecasts: Forecast[] }>("forecasts.json");
+/** 예보 숫자는 '끝난 뒤 첫 한 시간'으로 맞춰 만든 값이라 끝나는 시각에 따라 시간대만 옮겨진다.
+ *  다가오는 공연은 앵콜 포함 예상 종료(비공식 기록)가 있으면 그 시각 기준으로 시간대를 잡는다 */
+export const getForecasts = () => {
+  const file = read<{ validation: Validation; forecasts: Forecast[] }>("forecasts.json");
+  const evs = new Map(getEvents().map((e) => [e.id, e]));
+  return { ...file, forecasts: file.forecasts.map((f) => {
+    const ev = evs.get(f.eventId);
+    const h = ev && ev.kind === "upcoming" ? Math.ceil(expEnd(ev) / 60) : f.window.startHour;
+    return h === f.window.startHour ? f : { ...f, window: { startHour: h, endHour: h + 1, label: `${h % 24}~${(h + 1) % 24 || 24}시`, officialStartHour: f.window.startHour } };
+  }) };
+};
 export const getAudience = () => read<{ model: string; checkSummary: { checked: number; matched: number }; items: Audience[] }>("audience.json");
+export const getLive = () => read<{ source: string; items: Record<string, LivePop> }>("live.json");
 export const getPrep = () => read<{ dongStats: Record<string, DongStat>; items: Prep[] }>("prep.json");
 export const getShops = () => read<ShopsFile>("shops.json");
 export const getTransit = () => read<Transit>("transit.json");

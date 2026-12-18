@@ -21,7 +21,8 @@ export default function Page() {
   for (const f of getForecasts().forecasts) {
     if (!f.hourly) continue;
     const i0 = Math.max(0, f.outflow.findIndex((o) => o.offset === 0));
-    midCrowd[f.eventId] = Object.fromEntries(Object.entries(dongOf).map(([st, d]) => [st, Math.max(0, Math.round(f.hourly?.[d]?.[i0] ?? 0))]));
+    // 예보에 없는 동네는 비워 둔다(0건으로 넣으면 '한산'으로 잘못 읽힌다)
+    midCrowd[f.eventId] = Object.fromEntries(Object.entries(dongOf).filter(([, d]) => f.hourly?.[d]?.[i0] !== undefined).map(([st, d]) => [st, Math.max(0, Math.round(f.hourly![d][i0]))]));
   }
   return <AudienceView midCrowd={midCrowd} events={events} venues={venues} crowd={crowd} posters={getPosters()} eats={getEats()} />;
 }

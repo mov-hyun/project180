@@ -51,7 +51,7 @@ export default function PosterStrip({ events, current, now, onPick, size, poster
           const game = e.type === "baseball";
           const kind = e.style ?? e.genre ?? "공연";
           const [a, b] = game ? ["#4b0f1c", "#a3243b"] : TONE[kind] ?? FALLBACK[i % FALLBACK.length];
-          const n = Math.max(...g.evs.map((x) => size?.[x.id] ?? 0));
+          const n = Math.round(on && size?.[current.id] !== undefined ? size[current.id] : Math.max(...g.evs.map((x) => size?.[x.id] ?? 0)));
           return (
             <button key={g.key} type="button" aria-pressed={on} onClick={() => onPick((on ? current : e).id)}
               className={`relative flex aspect-[3/4] w-[128px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl p-3 text-left text-white transition sm:w-[148px] ${on ? "ring-4 ring-navy ring-offset-2" : "opacity-80 hover:opacity-100"}`}

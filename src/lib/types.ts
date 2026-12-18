@@ -3,12 +3,14 @@ export type Ev = {
   date: string; weekday: string; start: string; durationMin: number | null; endEstimate: string;
   endAssumed: boolean; anchorHour: number; kind: "upcoming" | "past"; sources: { label: string; url: string }[];
   /** 앵콜 포함 예상 마감(비공식 추정): 같은 가수의 과거 공연 n회 기준. endMin은 자정부터 분 */
-  encore?: { endMin: number; n: number; actualMedianMin: number; confidence: string; sources: string[] };
+  /** over: 지난 기록 n회 중 이번 공지(추정) 길이보다 길었던 횟수. minMin·maxMin: 가장 짧았던·길었던 기록(분) */
+  encore?: { endMin: number; n: number; actualMedianMin: number; over?: number; minMin?: number; maxMin?: number; confidence: string; sources: string[] };
 };
 export type DongScore = { dong: string; name: string; gu: string; rank: number; value: number; level: "상" | "중" | "하"; foreignShare?: number; usual?: number; share?: number };
 export type Forecast = {
   eventId: string; method: string; population: string; trainEventIds: string[];
-  window: { startHour: number; endHour: number; label: string };
+  /** startHour: 관객이 몰리는 시간(앵콜 포함 예상 종료가 있으면 그 기준). officialStartHour: 공식·추정 종료 기준이 따로 있을 때만 */
+  window: { startHour: number; endHour: number; label: string; officialStartHour?: number };
   predicted: DongScore[]; actual: DongScore[] | null;
   naive: { top5: string[]; names: string[]; hits: number | null }; hits: number | null;
   timeline: { dong: string; hourly: { offset: number; value: number }[] }[];
@@ -33,6 +35,8 @@ export type Validation = {
   byPopulation: { population: string; meanHits60: number; meanHitsNaive: number; meanHits60to180: number; winTieLoss: number[]; days: { eventId: string; hits: number; naive: number }[] }[];
 };
 export type Pair = { event: number; control: number };
+/** 공연 당일 공연장 일대 실시간 인구 기록. 시각은 그날 0시부터의 분 */
+export type LivePop = { place: string; from: number; to: number; series: [number, number, number][]; before: number | null; peak: number; holdUntil: number | null; last: number; femalePct: number; nonResidentPct: number; ages: Record<string, number> };
 export type Audience = {
   eventId: string;
   measured: null | { window: string; domestic: Pair; shortTermForeign: Pair; longTermForeign: Pair; foreignShareOfIncrease: number | null };

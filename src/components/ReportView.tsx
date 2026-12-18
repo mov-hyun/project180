@@ -1,21 +1,23 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
-import type { DongStat, Ev, Forecast, Shop, Validation } from "@/lib/types";
+import type { DongStat, Ev, Forecast, LivePop as Live, Shop, Validation } from "@/lib/types";
 import { dday, kClock, kDate, endMin, fmtMult, mult } from "@/lib/calc";
 import { aggregate } from "@/lib/agg";
 import { useEvent } from "@/lib/event";
 import { useStore } from "@/lib/store";
 import EventPicker from "./EventPicker";
 import DemoSteps from "./DemoSteps";
+import LivePop from "./LivePop";
 import { Icon, Section, Tag, More, SwapNote } from "./ui";
 
 const flow = (p: { usual?: number; value: number }) => {
   const m = mult(p.usual, p.value);
-  return m ? `평소 ${Math.round(p.usual ?? 0)}건 → ${Math.round((p.usual ?? 0) + p.value)}건 (${fmtMult(m)})` : `+${Math.round(p.value)}건`;
+  if (p.usual === undefined) return `+${Math.round(p.value)}건`;
+  return `평소 ${Math.round(p.usual)}건 → ${Math.round(p.usual + p.value)}건${m ? ` (${fmtMult(m)})` : ""}`;   // 평소 20건 미만이면 배수가 부풀어 보여 건수만 적는다
 };
 
-export default function ReportView({ events, forecasts, validation, shops, openCount, night }: { events: Ev[]; forecasts: Forecast[]; validation: Validation; shops: Shop[]; openCount: number; night: Record<string, DongStat> }) {
+export default function ReportView({ events, forecasts, validation, shops, openCount, night, live = {}, estFemale = {} }: { live?: Record<string, Live>; estFemale?: Record<string, number>; events: Ev[]; forecasts: Forecast[]; validation: Validation; shops: Shop[]; openCount: number; night: Record<string, DongStat> }) {
   const { ev, swappedFrom, now, setEvent } = useEvent(events, { kspoOnly: true, keepPast: true });
   const st = useStore();
   const [after, setAfter] = useState(true);
@@ -28,6 +30,8 @@ export default function ReportView({ events, forecasts, validation, shops, openC
   const v = validation.byPopulation.find((b) => b.population === "domestic")!;
   const regRows = agg.rows.filter((r) => r.registered).sort((a, b) => Number(b.local) - Number(a.local) || b.preselect - a.preselect);
   const byDong = ["방이1동", "방이2동", "귀갓길 길목 역"].map((d) => { const rs = agg.rows.filter((r) => (d === "귀갓길 길목 역" ? !!r.shop.via : !r.shop.via && r.shop.dongName === d)); return { d, reg: rs.filter((r) => r.registered).length, pre: rs.reduce((a, r) => a + r.preselect, 0), vis: rs.reduce((a, r) => a + r.linked + r.walkin, 0) }; });
+  // 당일 실시간 인구: 이 공연 기록이 없으면 같은 공연의 앞선 회차 기록을 보여 준다
+  const liveOf = live[ev.id] ? ev : events.filter((e) => live[e.id] && e.title === ev.title && e.date < ev.date).sort((a, b) => b.date.localeCompare(a.date))[0];
   const actualSet = new Set((f?.actual ?? []).map((x) => x.dong));
   const max = Math.max(t.preselect, 1);
   const funnel: [string, string, number, string, string][] = [["shop", "준비한 가게", t.registered, "곳", "#2468f2"], ["audience", "미리 고른 관객", t.preselect, "명", "#2468f2"], ["visit-check", "QR로 확인한 방문", visits, "명", "#0c8f5a"]];
@@ -91,7 +95,7 @@ export default function ReportView({ events, forecasts, validation, shops, openC
               </div>
             </Section>
 
-            <Section title="준비한 가게">
+            <Section icon="shop" title="준비한 가게">
               <ul className="divide-y divide-line">
                 {regRows.slice(0, 6).map((r) => (
                   <li key={r.shop.id} className="flex items-center gap-3 py-3">
@@ -106,7 +110,13 @@ export default function ReportView({ events, forecasts, validation, shops, openC
           </>
         )}
 
-        <Section title={isPast ? "예보는 맞았나" : "이 공연의 예보"} right={isPast && f?.hits != null ? <Tag tone="ok">5곳 중 {f.hits}곳 맞음</Tag> : undefined}>
+        {liveOf && (
+          <Section icon="crowd" title={liveOf.id === ev.id ? "공연장 일대 실제 인구" : `같은 공연 ${kDate(liveOf.date, liveOf.weekday)} 회차의 실제 인구`} right={<Tag tone="ok">실측</Tag>}>
+            <LivePop live={live[liveOf.id]} of={liveOf} ev={ev} estFemale={estFemale[liveOf.id]} />
+          </Section>
+        )}
+
+        <Section icon={isPast ? "target" : "forecast"} title={isPast ? "예보는 맞았나" : "이 공연의 예보"} right={isPast && f?.hits != null ? <Tag tone="ok">5곳 중 {f.hits}곳 맞음</Tag> : undefined}>
           {f && f.predicted.length > 0 ? (
             <ol className="divide-y divide-line">
               {f.predicted.map((p) => (

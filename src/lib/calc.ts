@@ -12,6 +12,13 @@ export function dowKey(ev: Ev): DowKey {
   return "weekday";
 }
 export function endMin(ev: Ev) { return toMin(ev.start) + (ev.durationMin ?? 150); }
+/** 앵콜로 늦게 끝날 가능성: 같은 가수의 지난 공연 기록 중 이번 공지(추정) 길이보다 길었던 횟수 */
+export function encoreOdds(ev: Ev) { const e = ev.encore; return e && e.over !== undefined ? `지난 ${e.n}회 중 ${e.over}회 늦게 끝남` : e ? `비공식 추정 · ${e.n}회 기록` : ""; }
+const hm = (m: number) => `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ""}`;
+/** 지난 기록의 공연 길이 범위 */
+export function encoreRange(ev: Ev) { const e = ev.encore; return e && e.minMin !== undefined && e.maxMin !== undefined ? (e.minMin === e.maxMin ? hm(e.minMin) : `${hm(e.minMin)}~${hm(e.maxMin)}`) : ""; }
+/** 관객이 실제로 나올 것으로 보는 시각: 앵콜 포함 예상 종료가 공식(추정) 종료보다 늦으면 그 시각 */
+export function expEnd(ev: Ev) { const e = endMin(ev); return ev.encore && ev.encore.endMin > e ? ev.encore.endMin : e; }
 
 export function walkMin(aLat: number, aLng: number, bLat: number, bLng: number) {
   const p = Math.PI / 180;

@@ -1,5 +1,7 @@
 "use client";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import type { Ev } from "@/lib/types";
+import { endMin, kClock, kHour, encoreOdds } from "@/lib/calc";
 
 export const LEVEL_COLOR: Record<string, string> = { 상: "#2468f2", 중: "#8db4fa", 하: "#d3e3fd" };
 /** 지도: 첫 한 시간에 늘어나는 이동 건수 → 색 농도 3단계 */
@@ -32,11 +34,11 @@ export function Stat({ label, value, unit, note }: { label: string; value: React
     </div>
   );
 }
-export function Section({ title, right, children, sub }: { title: string; right?: ReactNode; children: ReactNode; sub?: string }) {
+export function Section({ title, right, children, sub, icon }: { title: string; right?: ReactNode; children: ReactNode; sub?: string; /** 제목 앞 그림(public/icons) */ icon?: string }) {
   return (
     <section className="mt-14">
       <div className="mb-4 flex items-end justify-between gap-2">
-        <div><h2 className="text-[20px] font-extrabold leading-8 tracking-[-0.03em]">{title}</h2>{sub && <p className="mt-0.5 text-[14px] text-ink-2">{sub}</p>}</div>
+        <div className="flex min-w-0 items-center gap-3">{icon && <Icon name={icon} size={44} />}<div className="min-w-0"><h2 className="text-[20px] font-extrabold leading-8 tracking-[-0.03em]">{title}</h2>{sub && <p className="mt-0.5 text-[14px] text-ink-2">{sub}</p>}</div></div>
         {right}
       </div>
       {children}
@@ -104,15 +106,12 @@ export function AudienceGlyph({ aud, tone = "navy" }: { aud: Aud; tone?: "navy" 
 export function AgeLine({ levels, tone = "navy" }: { levels: number[]; tone?: "navy" | "white" }) {
   const w = tone === "white";
   const line = w ? "#ffffff" : "#2468f2", grid = w ? "rgba(255,255,255,.16)" : "#e5e8eb", txt = w ? "rgba(255,255,255,.7)" : "#6b7684", strong = w ? "#ffffff" : "#191f28";
-  const X = (i: number) => 44 + i * 50, Y = (v: number) => 84 - v * 23;
-  const pts = levels.map((v, i) => `${X(i)},${Y(v)}`).join(" ");
+  const X = (i: number) => 54 + i * 48, Y = (v: number) => 84 - v * 23;
   return (
     <svg viewBox="0 0 312 112" className="w-full max-w-[420px]" role="img" aria-label={`나이대별 관객: ${AGES.map(([, l], i) => `${l} ${["거의 없음", "적음", "보통", "많음"][levels[i]] ?? ""}`).join(", ")}`}>
       {[3, 2, 1].map((v) => <g key={v}><line x1="34" x2="304" y1={Y(v)} y2={Y(v)} stroke={grid} strokeWidth="1" /><text x="30" y={Y(v) + 3.5} textAnchor="end" fontSize="10" fontWeight="600" fill={txt}>{["", "적음", "보통", "많음"][v]}</text></g>)}
       <line x1="34" x2="304" y1={Y(0)} y2={Y(0)} stroke={grid} strokeWidth="1" />
-      <polygon points={`${X(0)},${Y(0)} ${pts} ${X(5)},${Y(0)}`} fill={line} opacity={w ? 0.18 : 0.12} />
-      <polyline points={pts} fill="none" stroke={line} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-      {levels.map((v, i) => <circle key={i} cx={X(i)} cy={Y(v)} r={v === 3 ? 4.5 : 3} fill={v === 3 ? line : w ? "#191f28" : "#ffffff"} stroke={line} strokeWidth="2" />)}
+      {levels.map((v, i) => v > 0 && <rect key={i} x={X(i) - 15} y={Y(v)} width="30" height={Y(0) - Y(v)} rx="5" fill={line} opacity={v === 3 ? 1 : w ? 0.38 : 0.28} />)}
       {AGES.map(([a, l], i) => <text key={a} x={X(i)} y="104" textAnchor="middle" fontSize="11" fontWeight={levels[i] === 3 ? 800 : 600} fill={levels[i] === 3 ? strong : txt}>{a === 60 ? "60대+" : l}</text>)}
     </svg>
   );
@@ -124,16 +123,27 @@ export function AudienceBig({ aud, tone = "navy", stack = false }: { aud: Aud; t
   const sub = `mb-1.5 text-[12px] font-semibold ${w ? "text-white/65" : "text-ink-3"}`;
   const cell = "flex h-9 items-center justify-center rounded-lg px-2.5 text-[13px] font-bold";
   const f = aud.femalePct ?? (aud.genderSkew.includes("여성") ? 68 : aud.genderSkew.includes("남성") ? 32 : 50);
-  const pct = aud.femalePct !== undefined, fw = Math.min(58, Math.max(42, f));   // 좁은 쪽도 글자가 들어가게 너비만 42~58%로 제한
+  const pct = aud.femalePct !== undefined;
   const nums = ageNums(aud.ageBands);
   return (
     <div className={`grid items-start gap-4 ${stack ? "grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]" : "sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1.9fr)_minmax(0,1fr)]"}`}>
       <div>
         <p className={sub}>성별 · <b className={w ? "text-white" : "text-ink"}>{pct ? (f > 55 ? "여성 많음" : f < 45 ? "남성 많음" : "비슷") : genderText(aud.genderSkew)}</b></p>
-        <div className="num flex h-9 gap-0.5 overflow-hidden whitespace-nowrap rounded-lg text-[12px] font-bold" role="img" aria-label={pct ? `여성 ${f}%, 남성 ${100 - f}%` : genderText(aud.genderSkew)}>
-          <span className={`flex items-center justify-center ${f >= 50 ? on : off}`} style={{ width: `${fw}%` }}>여성{pct ? ` ${f}%` : ""}</span>
-          <span className={`flex items-center justify-center ${f <= 50 ? on : off}`} style={{ width: `${100 - fw}%` }}>남성{pct ? ` ${100 - f}%` : ""}</span>
-        </div>
+        {pct ? (   // 비율이 있으면 실제 비율 그대로 그린다
+          <div className="flex h-9 flex-col justify-center gap-1.5" role="img" aria-label={`여성 ${f}%, 남성 ${100 - f}%`}>
+            <div className={`num flex justify-between whitespace-nowrap text-[13px] font-bold ${w ? "text-white/60" : "text-ink-3"}`}>
+              <span className={f >= 50 ? (w ? "text-white" : "text-navy") : ""}>여성 {f}%</span><span className={f <= 50 ? (w ? "text-white" : "text-navy") : ""}>남성 {100 - f}%</span>
+            </div>
+            <div className="flex h-2 gap-0.5 overflow-hidden rounded-full">
+              <span className={f >= 50 ? (w ? "bg-white" : "bg-navy") : (w ? "bg-white/30" : "bg-[#c5cedb]")} style={{ width: `${f}%` }} /><span className={`flex-1 ${f <= 50 ? (w ? "bg-white" : "bg-navy") : (w ? "bg-white/30" : "bg-[#c5cedb]")}`} />
+            </div>
+          </div>
+        ) : (
+          <div className="flex h-9 gap-0.5 overflow-hidden whitespace-nowrap rounded-lg text-[12px] font-bold" role="img" aria-label={genderText(aud.genderSkew)}>
+            <span className={`flex flex-1 items-center justify-center ${f >= 50 ? on : off}`}>여성</span>
+            <span className={`flex flex-1 items-center justify-center ${f <= 50 ? on : off}`}>남성</span>
+          </div>
+        )}
       </div>
       <div className={stack ? "order-last col-span-2" : ""}>
         <p className={sub}>나이대 · <b className={w ? "text-white" : "text-ink"}>{ageText(aud.ageBands)}</b></p>
@@ -192,6 +202,26 @@ export function Facts({ items, tone = "light", className = "" }: { items: [strin
     </div>
   );
 }
+/** 어두운 대표 카드 안의 한 칸: 라벨 · 값 · 보조 줄. 모든 칸의 글자 크기를 같게 둔다 */
+export function HeroCell({ label, value, sub, accent = false, className = "" }: { label: ReactNode; value: ReactNode; sub?: ReactNode; accent?: boolean; className?: string }) {
+  return (
+    <div className={`min-w-0 ${className}`}>
+      <p className="text-[12px] font-semibold leading-5 text-white/60">{label}</p>
+      <p className={`num whitespace-nowrap text-[20px] font-extrabold leading-8 sm:text-[22px] ${accent ? "text-lamp" : "text-white"}`}>{value}</p>
+      {sub && <p className="num text-[12px] leading-5 text-white/60">{sub}</p>}
+    </div>
+  );
+}
+/** 몰리는 시간 칸: 예보 기준(앵콜 포함 예상 종료가 있으면 그것)을 앞에, 공식·추정 종료 기준을 뒤에. 같은 크기로 나란히 */
+export function whenCells(ev: Ev, win: { startHour: number; officialStartHour?: number }): { label: string; value: string; sub: ReactNode }[] {
+  const span = (h: number) => `${kHour(h)}~${kHour(h + 1).replace(/^(새벽|오전|낮|오후|저녁|밤) /, "")}`;
+  const end = endMin(ev), enc = ev.encore && ev.encore.endMin > end ? ev.encore : null, off = ev.endAssumed ? "추정" : "공식";
+  if (win.officialStartHour === undefined || !enc) return [{ label: `몰리는 시간 · ${off} 종료 기준`, value: span(win.startHour), sub: `${kClock(end)}에 끝나면` }, ...(enc ? [{ label: "앵콜까지 해도", value: span(win.startHour), sub: <>{kClock(enc.endMin)}쯤 끝나면<br /><b className="font-bold text-lamp">{encoreOdds(ev)}</b></> }] : [])];
+  return [
+    { label: "몰리는 시간 · 앵콜 포함 예상", value: span(win.startHour), sub: <>{kClock(enc.endMin)}쯤 끝나면<br /><b className="font-bold text-lamp">{encoreOdds(ev)}</b></> },
+    { label: `${off} 종료대로 끝나면`, value: span(win.officialStartHour), sub: `${kClock(end)}에 끝나면` },
+  ];
+}
 export function More({ label = "자세히 보기", tone = "light", children }: { label?: string; tone?: "light" | "dark"; children: ReactNode }) {
   return (
     <details className={`more mt-2 ${tone === "dark" ? "more-dark" : ""}`}>
@@ -200,24 +230,23 @@ export function More({ label = "자세히 보기", tone = "light", children }: {
     </details>
   );
 }
-/** 시간대별 증가분 꺾은선(한 시간 단위 다섯 점을 직선으로 잇는다). 둘째 점이 예보 구간 */
+/** 시간대별 증가분 막대(한 시간씩 따로 센 값 다섯 개). 둘째 막대가 예보 구간 */
 export function HourLine({ values, labels }: { values: number[]; labels: string[] }) {
   const hi = Math.max(...values, 1), lo = Math.min(...values, 0);
   const X = (i: number) => 34 + i * 63, Y = (v: number) => 24 + (1 - (v - lo) / (hi - lo)) * 70;
-  const pts = values.map((v, i) => `${X(i)},${Y(v)}`).join(" ");
   return (
     <svg viewBox="0 0 320 126" className="mt-2 w-full" role="img" aria-label={values.map((v, i) => `${labels[i]} ${v >= 0 ? "+" : ""}${Math.round(v)}건`).join(", ")}>
-      <rect x={X(1) - 31} y="6" width="62" height="96" rx="10" fill="#e9f1fe" />
-      <line x1="10" x2="310" y1={Y(0)} y2={Y(0)} stroke="#d5dbe3" strokeWidth="1" />
-      <polygon points={`${X(0)},${Y(0)} ${pts} ${X(4)},${Y(0)}`} fill="#2468f2" opacity="0.12" />
-      <polyline points={pts} fill="none" stroke="#2468f2" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
-      {values.map((v, i) => (
-        <g key={i}>
-          <circle cx={X(i)} cy={Y(v)} r={i === 1 ? 5 : 3.2} fill={i === 1 ? "#2468f2" : "#ffffff"} stroke="#2468f2" strokeWidth="2" />
-          <text x={X(i)} y={Y(v) - 9} textAnchor="middle" fontSize={i === 1 ? 13 : 11} fontWeight={i === 1 ? 800 : 600} fill={i === 1 ? "#1b4fc4" : "#6b7684"}>{v > 0 ? "+" : ""}{Math.round(v).toLocaleString("ko-KR")}</text>
-          <text x={X(i)} y="119" textAnchor="middle" fontSize="11" fontWeight={i === 1 ? 800 : 600} fill={i === 1 ? "#191f28" : "#6b7684"}>{labels[i]}</text>
-        </g>
-      ))}
+      {values.map((v, i) => {
+        const y0 = Y(0), y = Y(v), top = Math.min(y, y0), h = Math.max(2, Math.abs(y - y0));
+        return (
+          <g key={i}>
+            <rect x={X(i) - 19} y={top} width="38" height={h} rx="5" fill={i === 1 ? "#2468f2" : "#c9d8f8"} />
+            <text x={X(i)} y={v >= 0 ? top - 6 : top + h + 12} textAnchor="middle" fontSize={i === 1 ? 13 : 11} fontWeight={i === 1 ? 800 : 600} fill={i === 1 ? "#1b4fc4" : "#6b7684"}>{v > 0 ? "+" : ""}{Math.round(v).toLocaleString("ko-KR")}</text>
+            <text x={X(i)} y="119" textAnchor="middle" fontSize="11" fontWeight={i === 1 ? 800 : 600} fill={i === 1 ? "#191f28" : "#6b7684"}>{labels[i]}</text>
+          </g>
+        );
+      })}
+      <line x1="10" x2="310" y1={Y(0)} y2={Y(0)} stroke="#b9c2cf" strokeWidth="1" />
     </svg>
   );
 }
@@ -259,10 +288,10 @@ export function Spread({ values, days, mean, band }: { values: number[]; days: S
       <text x="306" y="66" textAnchor="end" fontSize="9" fontWeight="600" fill="#6b7684">가장 많았던 날 {sign(Math.max(...values))}건</text>
     </svg>
     <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-ink-3">
-      <span className="text-ink-2">점 1개 = 지난 공연 하루</span>
-      {same && <span className="flex items-center gap-1"><LegendDot fill="#2468f2" stroke="#2468f2" />같은 가수</span>}
-      {near && <span className="flex items-center gap-1"><LegendDot fill="#8fb2f7" stroke="#2468f2" />관객층 비슷</span>}
-      {far && <span className="flex items-center gap-1"><LegendDot fill="#fff" stroke="#aab4c2" />덜 비슷</span>}
+      <span className="text-ink-2">점 1개 = 지난 공연 하루 · 색 = 이번 공연과 닮은 정도</span>
+      {same && <span className="flex items-center gap-1"><LegendDot fill="#2468f2" stroke="#2468f2" />많이 닮음</span>}
+      {near && <span className="flex items-center gap-1"><LegendDot fill="#8fb2f7" stroke="#2468f2" />조금 닮음</span>}
+      {far && <span className="flex items-center gap-1"><LegendDot fill="#fff" stroke="#aab4c2" />덜 닮음</span>}
       {band && <span className="flex items-center gap-1"><i className="inline-block h-2.5 w-4 rounded-sm bg-tint" />절반이 든 범위</span>}
       <span className="flex items-center gap-1"><i className="inline-block h-3 w-[2px] bg-ink" />이번 예보</span>
     </p>

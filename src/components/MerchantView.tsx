@@ -4,15 +4,15 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import type { Audience, Ev, Forecast, Prep, Routes, Shop } from "@/lib/types";
-import { dday, endMin, fmtMult, kClock, kDate, kHour, mult } from "@/lib/calc";
+import { dday, encoreOdds, endMin, fmtMult, kClock, kDate, kHour, mult, toMin } from "@/lib/calc";
 import { aggregate } from "@/lib/agg";
 import { actions, useMounted, useStore } from "@/lib/store";
 import DemoSteps from "./DemoSteps";
 import PosterStrip from "./PosterStrip";
-import { Spread, basisText, Facts, Hechi, Icon, Section, Tag, SizeBars, sizeLevel, More, HourLine, AudienceGlyph, AudienceBig } from "./ui";
+import { Spread, basisText, Hechi, Icon, Section, Tag, HeroCell, whenCells, SizeBars, sizeLevel, More, HourLine, AudienceGlyph, AudienceBig } from "./ui";
 
 const UNTIL: [string, string][] = [["23:00", "밤 11시"], ["23:30", "밤 11시 반"], ["24:00", "밤 12시"], ["24:30", "밤 12시 반"], ["25:00", "새벽 1시"]];
-const MIN: [number, string][] = [[0, "조건 없이"], [4, "4명"], [8, "8명"], [15, "15명"], [30, "30명"]];
+const MIN: [number, string][] = [[0, "인원 상관없이"], [4, "4명"], [8, "8명"], [15, "15명"], [30, "30명"]];
 const QTY: [number, string][] = [[0, "안 해요"], [20, "20개"], [30, "30개"], [40, "40개"], [50, "50개"]];
 const PRICE = ["5천 원대", "8천 원대", "1만 원대", "1만 5천 원대", "2만 원대", "3만 원 이상"];
 const untilLabel = (t?: string) => UNTIL.find(([k]) => k === t)?.[1] ?? (t ? kClock(Number(t.split(":")[0]) * 60 + Number(t.split(":")[1])) : "");
@@ -53,6 +53,7 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
   const dong = dongs.find((d) => d.code === st.dong) ?? dongs.find((d) => d.name === "방이1동") ?? dongs[0];
   // 동네 고르기: 구 → 동 두 단계. 구만 바꿔 둘러볼 때는 guPick, 동을 누르면 그 동의 구로 돌아간다
   const [guPick, setGuPick] = useState<string>();
+  const [pickDong, setPickDong] = useState(false);
   const gus = useMemo(() => [...new Set(dongs.map((d) => d.gu))], [dongs]);
   const gu = guPick ?? dong.gu;
 
@@ -64,8 +65,8 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
     .filter((x) => x.score || x.along), [events, fById, dong.code, now]);
   const byVenue = useMemo(() => {
     const m = new Map<string, { venue: string; usual: number; value: number; m: number | null; count: number }>();
-    for (const x of nights) { if (!x.score) continue; const v = m.get(x.ev.venue) ?? { venue: x.ev.venue, usual: x.score!.usual ?? 0, value: x.score!.value, m: mult(x.score!.usual, x.score!.value), count: 0 }; v.count++; m.set(x.ev.venue, v); }
-    return [...m.values()];
+    for (const x of nights) { if (!x.score) continue; const v = m.get(x.ev.venue) ?? { venue: x.ev.venue, usual: 0, value: 0, m: null, count: 0 }; v.usual += x.score!.usual ?? 0; v.value += x.score!.value; v.count++; m.set(x.ev.venue, v); }
+    return [...m.values()].map((v) => { const usual = v.usual / v.count, value = v.value / v.count; return { ...v, usual, value, m: mult(usual, value) }; });
   }, [nights]);
   // 공연별 규모(우리 동네로 오거나 지나가는 예상 이동)와 주 관객층
   const sizeOf = (x: (typeof nights)[number]) => x.score?.value ?? x.along?.pass ?? 0;
@@ -76,7 +77,7 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
   const isPilot = pilotDongs.has(dong.code);
   const pool = shops.filter((s) => s.dong === dong.code);
   const shop = pool.find((s) => s.id === st.shopId) ?? pool.find((s) => !s.seed.registered) ?? pool[0];
-  const [until, setUntil] = useState("23:30");
+  const [untilPick, setUntil] = useState<string>();
   const [minP, setMinP] = useState(4);
   const [qty, setQty] = useState(30);
   const [menu, setMenu] = useState("");
@@ -107,6 +108,16 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
   const usual = score?.usual ?? 0, total = usual + (score?.value ?? 0);
   const alertOn = (st.alertDongs ?? []).includes(dong.code);
   const maxSlot = Math.max(...(row?.slots.map((s) => s.n) ?? [1]), 1);
+  // 언제 오나: 공식대로 끝날 때와 앵콜까지 할 때. 예보 구간은 끝난 시각 다음 정시부터 한 시간이다
+  const encLate = ev.encore && ev.encore.endMin > endMin(ev) ? ev.encore : null;
+  // 가게에 닿는 시각(끝나고 15분 뒤 출발 + 이동)과, 거기서 45분은 앉을 수 있는 마감
+  const go = shop && !shop.via ? 15 + shop.walkMinFromVenue : way ? 15 + way.min : null;
+  const arrive0 = go === null ? null : endMin(ev) + go, arrive1 = go === null || !encLate ? null : encLate.endMin + go;
+  // 앵콜 뒤 도착이 밤 11시 15분을 넘으면 지하철 막차가 가까워 앉아서 먹기 어렵다. 그때는 공식 종료 기준으로 추천하고 포장을 권한다
+  const lateEnc = arrive1 !== null && arrive1 > 23 * 60 + 15;
+  const recFor = arrive1 !== null && !lateEnc ? arrive1 : arrive0;
+  const recUntil = recFor === null ? undefined : UNTIL.find(([k]) => toMin(k) >= recFor + 45)?.[0] ?? UNTIL[UNTIL.length - 1][0];
+  const until = untilPick ?? recUntil ?? "23:30";
 
   function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -115,26 +126,34 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
     setEditing(false);
     requestAnimationFrame(() => document.getElementById("done")?.scrollIntoView({ behavior: "smooth", block: "start" }));
   }
-  const resetForm = () => { setUntil("23:30"); setMinP(4); setQty(30); setMenu(""); setTicket(""); setMain(""); setPrice(""); setPhoto(undefined); setEditing(false); };
+  const resetForm = () => { setUntil(undefined); setMinP(4); setQty(30); setMenu(""); setTicket(""); setMain(""); setPrice(""); setPhoto(undefined); setEditing(false); };
   const pickNight = (id: string) => { actions.set({ eventId: id }); resetForm(); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   return (
-    <div className="mx-auto max-w-xl">
-      <div>
-        <p className="label">우리 동네 <span className="font-semibold text-ink-3">· 구를 고르고 동을 누르세요</span></p>
+    <div className="mx-auto max-w-xl lg:grid lg:max-w-none lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:items-start lg:gap-x-10">
+      {/* PC에서는 왼쪽 칸 */}
+      <div className="min-w-0">
+      <button type="button" aria-expanded={pickDong} onClick={() => setPickDong((v) => !v)} className="flex min-h-[52px] w-full items-center gap-2 rounded-2xl bg-night-3 px-4 text-left">
+        <span className="text-[13px] font-semibold text-ink-3">우리 동네</span>
+        <b className="text-[16px] font-extrabold">{dong.gu} {dong.name}</b>
+        <span className="num hidden text-[12px] text-ink-3 sm:inline">{dong.pass ? "관객이 지나가는 밤" : "공연 있는 밤"} {dong.nights}일</span>
+        <span className="ml-auto shrink-0 text-[13px] font-bold text-navy">{pickDong ? "닫기" : `바꾸기 · ${gus.length}개 구`}</span>
+      </button>
+      {pickDong && <div className="mt-2">
+        <p className="label">구를 고르고 동을 누르세요</p>
         <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="자치구">
           {gus.map((g) => <button key={g} type="button" aria-pressed={g === gu} className="chip min-h-[40px] px-3.5 text-[13px]" onClick={() => setGuPick(g)}>{g}</button>)}
         </div>
         <div className="mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-night-3 p-2.5" role="group" aria-label={`${gu} 동네`}>
           {dongs.filter((d) => d.gu === gu).map((d) => (
-            <button key={d.code} type="button" aria-pressed={d.code === dong.code} onClick={() => { actions.set({ dong: d.code, shopId: undefined, eventId: undefined }); setGuPick(undefined); resetForm(); }}
+            <button key={d.code} type="button" aria-pressed={d.code === dong.code} onClick={() => { actions.set({ dong: d.code, shopId: undefined, eventId: undefined }); setGuPick(undefined); setPickDong(false); resetForm(); }}
               className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-bold text-ink aria-pressed:bg-navy aria-pressed:text-white">
               <i className={`inline-block h-2 w-2 rounded-full ${d.pass ? "border border-current" : "bg-current"}`} aria-hidden />{d.name}
             </button>
           ))}
         </div>
         <p className="mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-ink-3"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-ink-3" aria-hidden />관객이 향하는 동네</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-ink-3" aria-hidden />지나가는 길목</span><span className="text-ink-2">{dong.name}: {dong.pass ? "관객이 지나가는 밤" : "공연 있는 밤"} {dong.nights}일</span></p>
-      </div>
+      </div>}
       <div className="mt-3">
         <PosterStrip className="" posters={posters} events={nights.map((x) => x.ev)} current={ev} now={now} onPick={(id) => { actions.set({ eventId: id }); resetForm(); }}
           size={Object.fromEntries(nights.map((x) => [x.ev.id, sizeOf(x)]))} hint={`${dong.name}${dong.pass ? "을 관객이 지나가는" : "으로 관객이 향하는"} 밤 ${nights.length}번 · +건수는 ${dong.name} 예상 이동`} />
@@ -149,15 +168,19 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
       )}
 
       <section className="rise relative mt-4 rounded-[28px] bg-deep p-6 text-white sm:p-8">
-        <Weather ev={ev} variant="hero" className="absolute right-[88px] top-[64px] sm:right-[170px] sm:top-10" />
         <Hechi pose="phone" h={104} className="absolute right-3 top-[52px] sm:hidden" />
         <Hechi pose="phone" h={150} className="absolute right-8 top-8 hidden sm:block" />
         <p className="flex items-center gap-2 text-[14px] font-bold text-white"><Icon name="message" size={28} />공연 사흘 전, 이런 문자를 받습니다</p>
         <p className="mt-4 text-[15px] font-bold text-white/80">{shop ? shop.name : dong.name} 사장님,</p>
         <h1 className="mt-1 text-[26px] font-extrabold leading-[1.2] tracking-tight sm:text-[30px]">{kDate(ev.date, ev.weekday)}<br /><span className="lampmark">{hoursOf(f)}</span></h1>
+        <p className="mt-2 flex flex-wrap items-center gap-2 text-[13px] font-semibold text-white/70">{ev.artist} · {ev.venue} · {f.window.officialStartHour !== undefined && encLate ? `앵콜 포함 예상 종료 ${kClock(encLate.endMin)}쯤 기준` : `${ev.endAssumed ? "추정" : "공식"} 종료 ${kClock(endMin(ev))} 기준`}</p>
+        <div className="mt-4 grid grid-cols-2 gap-x-6 border-t border-white/12 pt-4 sm:gap-x-10">
+          {whenCells(ev, f.window).slice(1).map((c) => <HeroCell key={c.label} {...c} />)}
+          <Weather ev={ev} variant="hero" fallback={way ? <HeroCell label="공연장에서" value={way.mode === "walk" ? `걸어서 ${way.min}분` : `지하철 ${way.min}분`} sub={way.mode === "walk" ? undefined : `${way.station}역`} /> : null} />
+        </div>
         {score ? (
           <>
-        <p className="mt-3 text-[18px] font-extrabold leading-8">{dong.name} 도착이 {mm ? <>평소의 <span className="lampmark">{fmtMult(mm)}</span></> : <>평소보다 <span className="lampmark">+{n(score!.value)}건</span></>}</p>
+        <p className="mt-4 text-[18px] font-extrabold leading-8">{dong.name} 도착이 {mm ? <>평소의 <span className="lampmark">{fmtMult(mm)}</span></> : <>평소보다 <span className="lampmark">+{n(score!.value)}건</span></>}</p>
         <div className="mt-3 rounded-2xl bg-white/8 p-4">
           {[["평소 이 시간", usual, "#c4cad3"], ["공연일", total, "#2468f2"]].map(([label, val, color]) => (
             <div key={label as string} className="mb-2.5 flex items-center gap-3 last:mb-0">
@@ -185,11 +208,6 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
             {score && along && <span className="rounded-full bg-white/12 px-2.5 py-1">{along.stations[0]}역을 지나가는 관객 +{n(along.pass)}건</span>}
           </p>
         )}
-        <p className="mt-3 text-[13px] font-semibold text-white/70">{ev.artist} · {ev.venue}</p>
-        <Facts tone="dark" className="mt-2" items={[
-          ["공식 종료", ev.endAssumed ? "미공지" : kClock(endMin(ev)), ev.endAssumed && !ev.encore ? `2시간 30분이면 ${kClock(endMin(ev))}` : undefined],
-          ...(ev.encore ? [["앵콜 포함 예상", `${kClock(ev.encore.endMin)}쯤`, `비공식 추정 · ${ev.encore.n}회 기록`, true] as [string, React.ReactNode, string, boolean]] : []),
-        ]} />
         {a && <div className="mt-4 rounded-2xl bg-white/8 p-4"><p className="mb-2 text-[12px] font-semibold text-white/60">예상 관객 · AI 추정</p><AudienceBig aud={a.inferred} tone="white" stack /></div>}
         {f.trainEventIds.length < 8 && <p className="mt-2 text-[13px] leading-6 text-white/60">{ev.venue} 지난 공연 기록 {f.trainEventIds.length}일로 만든 예보입니다.</p>}
       </section>
@@ -208,6 +226,20 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
         </section>
       )}
 
+      {kit && (
+        <Section icon="bulb" title="이런 준비가 도움이 됩니다" right={<Tag tone="demo">AI 작성</Tag>}>
+          <ul className="card divide-y divide-line px-5">
+            {[...kit.checklist.slice(0, 3), ...(kit.foreignTip ? [kit.foreignTip] : [])].map((c) => (
+              <li key={c} className="flex items-start gap-3 py-4 text-[15px] font-semibold leading-7"><span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber text-[13px] font-extrabold text-white">✓</span>{c.replace(/^\d+회차 모두 /, "")}</li>
+            ))}
+          </ul>
+          <p className="mt-3 text-[13px] leading-6 text-ink-3">잘 맞는 업종 <b className="text-ink">{kit.topCategories.map((c) => c.name).join(" · ")}</b></p>
+          <details className="more"><summary>어떻게 골랐나요</summary><p className="pb-1 text-[12px] leading-5 text-ink-3">{dong.name}에서 밤 9~12시 매출 비중이 높고 예상 관객의 연령·성별과 맞는 업종입니다. 서울시 상권분석서비스 추정매출 기준.</p></details>
+        </Section>
+      )}
+      </div>
+      {/* PC에서는 오른쪽 칸 */}
+      <div className="min-w-0 lg:[&>section:first-child]:mt-0">
       {!isPilot || !shop || !row ? (
         <section className="card mt-6 p-6">
           <h2 className="text-[18px] font-extrabold tracking-tight">{dong.name}은 예보 문자부터 열려 있습니다</h2>
@@ -222,7 +254,8 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
 
           <fieldset className="mt-6">
             <legend className="flex items-center gap-2 text-[16px] font-extrabold"><Icon name="late-open" size={36} />몇 시까지 여시나요?</legend>
-            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">{UNTIL.map(([k, l]) => <button key={k} type="button" className="chip px-1 text-[14px]" aria-pressed={until === k} onClick={() => setUntil(k)}>{l}</button>)}</div>
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">{UNTIL.map(([k, l]) => <button key={k} type="button" className="chip relative px-1 text-[14px]" aria-pressed={until === k} onClick={() => setUntil(k)}>{l}{k === recUntil && <span className="absolute -top-2 right-1 rounded-full bg-lamp px-1.5 text-[10px] font-extrabold leading-4 text-ink">추천</span>}</button>)}</div>
+            {arrive0 !== null && <p className="num mt-2 text-[13px] leading-6 text-ink-2">{arrive1 !== null ? <>{ev.artist} {encoreOdds(ev)}. 앵콜까지 하면 관객은 <b className="text-ink">{kClock(arrive1)}쯤</b>부터, {ev.endAssumed ? "추정" : "공식"} 시각에 끝나면 <b className="text-ink">{kClock(arrive0)}쯤</b>부터 옵니다. </> : <>관객은 <b className="text-ink">{kClock(arrive0)}쯤</b>부터 옵니다. </>}{recUntil && <><b className="text-ink">{UNTIL.find(([k]) => k === recUntil)![1]}</b>까지 열면 {arrive1 !== null && !lateEnc ? "두 경우 모두 45분은 앉을 수 있습니다." : "45분은 앉을 수 있습니다."}</>}{lateEnc && <> 앵콜 뒤에는 지하철 막차가 가까워 <b className="text-ink">포장</b>을 열어 두면 좋습니다.</>}</p>}
           </fieldset>
           <fieldset className="mt-6">
             <legend className="flex items-center gap-2 text-[16px] font-extrabold"><Icon name="crowd" size={36} />몇 명이 미리 고르면 늦게까지 여시겠어요?</legend>
@@ -243,7 +276,7 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
             <input id="menu" className="field mt-2" maxLength={30} placeholder="예: 앵콜 국밥 세트 9,000원" value={menu} onChange={(e) => setMenu(e.target.value)} />
           </div>
           <div className="mt-6">
-            <label htmlFor="ticket" className="flex items-center gap-2 text-[16px] font-extrabold"><Icon name="visit-check" size={36} />공연 티켓 보여 주면 <span className="text-[13px] font-semibold text-ink-3">없으면 비워 두세요</span></label>
+            <label htmlFor="ticket" className="flex items-center gap-2 text-[16px] font-extrabold"><Icon name="ticket-gift" size={36} />공연 티켓 보여 주면 <span className="text-[13px] font-semibold text-ink-3">없으면 비워 두세요</span></label>
             <input id="ticket" className="field mt-2" maxLength={24} placeholder="예: 음료 1잔, 교자 3개 추가" value={ticket} onChange={(e) => setTicket(e.target.value)} />
             <p className="mt-1.5 text-[13px] text-ink-3">관객이 그날 공연 티켓(종이·휴대폰)을 보여 주면 드립니다. <b className="text-pink-2">혜택이 있는 가게는 관객 화면에서 먼저 보입니다.</b></p>
           </div>
@@ -269,7 +302,7 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
             <div className="flex items-center gap-3">
               {row.confirmed ? <Hechi pose="cheer" h={76} /> : <Icon name="crowd" size={56} />}
               <div>
-                <h2 className="text-[20px] font-extrabold leading-8 tracking-tight">{row.minPeople === 0 ? "등록 끝났습니다" : row.confirmed ? "연장영업 확정" : <>{row.need}명 더 모이면 확정</>}</h2>
+                <h2 className="text-[20px] font-extrabold leading-8 tracking-tight">{row.minPeople === 0 ? "등록 끝났습니다" : row.confirmed ? "연장영업 확정" : <><span className="num text-[30px] leading-8 text-navy">{row.need}명</span> 더 모이면 확정</>}</h2>
                 <p className="text-[14px] text-ink-2">{untilLabel(row.extendedUntil)}까지{row.takeoutQty ? ` · 포장 ${row.takeoutQty}개` : ""}{row.mainMenu ? ` · ${row.mainMenu}${row.price ? ` ${row.price}` : ""}` : ""}{row.specialMenu ? ` · ${row.specialMenu}` : ""}{!row.local ? " · 시연용 등록" : ""}</p>
               </div>
             </div>
@@ -308,7 +341,7 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
           </div>
 
           <div id="qr" className="card mt-4 scroll-mt-4 p-6 text-center">
-            <h3 className="text-[17px] font-extrabold">가게에 붙여 두는 QR</h3>
+            <h3 className="flex items-center justify-center gap-2 text-[17px] font-extrabold"><Icon name="qr-scan" size={36} />가게에 붙여 두는 QR</h3>
             <p className="mt-1 text-[14px] text-ink-2">관객이 찍으면 “QR로 확인한 방문”이 늘어납니다.</p>
             <div className="mx-auto mt-4 inline-block rounded-2xl border border-line bg-white p-3">{mounted && <QRCodeSVG value={`${origin}/visit?s=${shop.id}&e=${ev.id}`} size={168} level="M" fgColor="#191f28" />}</div>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
@@ -319,10 +352,10 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
         </section>
       )}
 
-      <Section title="우리 동네 공연 달력" sub={`${dong.name}${dong.pass ? "을 관객이 지나가는 밤" : "으로 관객이 향하는 밤"} · 앞으로 ${new Set(nights.map((x) => x.ev.date)).size}일`}>
+      <Section icon="calendar" title="우리 동네 공연 달력" sub={`${dong.name}${dong.pass ? "을 관객이 지나가는 밤" : "으로 관객이 향하는 밤"} · 앞으로 ${new Set(nights.map((x) => x.ev.date)).size}일`}>
         <div className="mb-3 space-y-1.5">
           {byVenue.map((v) => (
-            <p key={v.venue} className="num rounded-2xl bg-night-3 px-4 py-3 text-[14px] leading-6 text-ink-2"><b className="text-ink">{v.venue}</b> 공연이 끝난 뒤 한 시간 · {v.m ? <>평소 {n(v.usual)}건 → <b className="text-ink">{n(v.usual + v.value)}건 ({fmtMult(v.m)})</b></> : <b className="text-ink">평소보다 +{n(v.value)}건</b>} · {v.count}번</p>
+            <p key={v.venue} className="num rounded-2xl bg-night-3 px-4 py-3 text-[14px] leading-6 text-ink-2"><b className="text-ink">{v.venue}</b> 공연 {v.count}번 평균 · 끝난 뒤 한 시간 · {v.m ? <>평소 {n(v.usual)}건 → <b className="text-ink">{n(v.usual + v.value)}건 ({fmtMult(v.m)})</b></> : <b className="text-ink">평소보다 +{n(v.value)}건</b>}</p>
           ))}
         </div>
         <ul className="card divide-y divide-line overflow-hidden">
@@ -346,18 +379,9 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
         {!more && nights.length > 5 && <button type="button" className="btn btn-ghost mt-3 w-full" onClick={() => setMore(true)}>{nights.length - 5}번 더 보기</button>}
       </Section>
 
-      {kit && (
-        <Section title="이런 준비가 도움이 됩니다" right={<Tag tone="demo">AI 작성</Tag>}>
-          <ul className="card divide-y divide-line px-5">
-            {[...kit.checklist.slice(0, 3), ...(kit.foreignTip ? [kit.foreignTip] : [])].map((c) => (
-              <li key={c} className="flex items-start gap-3 py-4 text-[15px] font-semibold leading-7"><span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber text-[13px] font-extrabold text-white">✓</span>{c.replace(/^\d+회차 모두 /, "")}</li>
-            ))}
-          </ul>
-          <p className="mt-3 text-[13px] leading-6 text-ink-3">{dong.name}에서 밤 9~12시 매출 비중이 높고 예상 관객의 연령·성별과 맞는 업종: <b className="text-ink-2">{kit.topCategories.map((c) => c.name).join(" · ")}</b> · 서울시 상권분석서비스 추정매출</p>
-        </Section>
-      )}
 
-      <DemoSteps at={row?.local && row.mine ? 4 : 2} />
+      </div>
+      <div className="lg:col-span-2 lg:mx-auto lg:w-full lg:max-w-xl"><DemoSteps at={row?.local && row.mine ? 4 : 2} /></div>
     </div>
   );
 }

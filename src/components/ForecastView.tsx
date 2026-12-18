@@ -4,24 +4,23 @@ import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import type { Audience, DongStat, Ev, Forecast, RouteDong, Routes, Validation } from "@/lib/types";
-import { dday, endMin, fmtMult, kClock, kDate, kHour, mult, ro, toMin } from "@/lib/calc";
+import { dday, expEnd, fmtMult, kClock, kDate, kHour, mult, ro, toMin } from "@/lib/calc";
 import { useEvent, VENUE_POS } from "@/lib/event";
 import EventPicker from "./EventPicker";
 import PosterStrip from "./PosterStrip";
 import DemoSteps from "./DemoSteps";
-import { LINE_COLOR, STEPS, DirFriend, dirOf, Facts, Hechi, Icon, Section, Tag, More, AudienceBig, Spread, basisText } from "./ui";
+import { LINE_COLOR, STEPS, DirFriend, dirOf, Facts, Hechi, Section, Tag, More, HeroCell, whenCells, AudienceBig, Spread, basisText } from "./ui";
 
 const ForecastMap = dynamic(() => import("./ForecastMap"), { ssr: false, loading: () => <div className="h-72 animate-pulse rounded-[22px] bg-night-3 sm:h-96" /> });
 type Mode = "pred" | "actual" | "naive";
 
 /** 첫 화면 그림 */
-function HeroArt({ ev }: { ev: Ev }) {
+function HeroArt() {
   return (
     <div className="relative h-44 sm:order-last sm:h-full sm:min-h-[320px]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/img/hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[75%_55%]" />
       <div className="absolute inset-0 bg-gradient-to-t from-deep via-deep/10 to-transparent sm:bg-gradient-to-r" />
-      <Weather ev={ev} variant="hero" className="absolute bottom-2 right-[92px] z-10 sm:bottom-5 sm:right-[150px]" />
       <Hechi pose="wave" h={84} className="absolute bottom-1 right-2 z-10 sm:hidden" />
       <Hechi pose="wave" h={128} className="absolute bottom-3 right-4 z-10 hidden sm:block" />
     </div>
@@ -31,7 +30,8 @@ function HeroArt({ ev }: { ev: Ev }) {
 /** 공연장에서 그 동네까지 가는 법 한 줄 */
 const wayText = (d: RouteDong) => (d.mode === "walk" ? `걸어서 ${d.min}분` : `지하철 ${d.min}분 · ${d.board}역 ${(d.lines ?? []).map((l, i) => (i ? `${d.xfers?.[i - 1]} 환승 ${l}호선` : `${l}호선`)).join(" → ")} → ${d.station}역`) + (d.bus?.length ? ` · 버스 ${d.bus.join("·")}` : "");
 
-export default function ForecastView({ events, forecasts, validation, audience, pilot, routes, demoShops = [], posters = {} }: {
+export default function ForecastView({ events, forecasts, validation, audience, pilot, routes, demoShops = [], posters = {}, live = {} }: {
+  /** 공연 당일 실시간 인구 기록에서 읽은, 관객이 빠져나가기 시작한 시각(분). 공연 id별 */ live?: Record<string, number | null>;
   /** 예매처가 공개한 포스터 주소(가수별) */ posters?: Record<string, { url: string; page: string; from: string }>;
   /** 첫 화면 예시용: 조건부 연장영업을 걸어 둔 공연장 근처 가상 상점 */ demoShops?: { id: string; name: string; closesAt: string; extendedUntil: string; walk: number; min: number }[];
   routes: Routes; events: Ev[]; forecasts: Forecast[]; validation: Validation; audience: Audience[];
@@ -84,11 +84,18 @@ export default function ForecastView({ events, forecasts, validation, audience, 
   const maxTotal = Math.max(...rows.map((p) => (p.usual ?? 0) + Math.max(p.value, 0)), 1);
   const topMult = top ? mult(top.usual, top.value) : null;
   const o0 = f.outflow.find((o) => o.offset === 0);
+  const row2 = "mt-4 border-t border-white/12 pt-4";   // 대표 카드 둘째 줄 칸
+  // 같은 공연의 앞선 회차(또는 오늘)가 실제로 몇 시간 만에 끝났는지 → 이번 회차에 옮겨 본다
+  const liveOf = events.filter((e) => live[e.id] != null && e.title === ev.title && e.date <= ev.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+  const liveDur = liveOf ? live[liveOf.id]! - toMin(liveOf.start) : null;
+  const liveEnd = liveDur === null ? null : toMin(ev.start) + liveDur;
+  const liveHour = liveEnd === null ? null : Math.ceil(liveEnd / 60);
+  const liveSame = liveHour !== null && liveHour === f.window.startHour;
   const outMult = o0 ? mult(o0.usual, o0.value) : null;
   const n = (x: number) => Math.round(x).toLocaleString();
   // 시간대별 값은 다가오는 공연은 예보(지난 공연 평균), 2024년 공연은 실제 기록이라 그 보기에서만 켠다
   // 첫 화면 예시: 평소 마감으로는 식사(45분)가 안 되지만 연장하면 되는 가게
-  const demo = !isPast && ev.venue === "KSPO DOME" ? demoShops.map((s) => { const arrive = endMin(ev) + 15 + s.walk, close = toMin(s.closesAt), ext = toMin(s.extendedUntil); return { ...s, arrive, close, ext, before: close - arrive, after: ext - arrive }; })
+  const demo = !isPast && ev.venue === "KSPO DOME" ? demoShops.map((s) => { const arrive = expEnd(ev) + 15 + s.walk, close = toMin(s.closesAt), ext = toMin(s.extendedUntil); return { ...s, arrive, close, ext, before: close - arrive, after: ext - arrive }; })
     .filter((x) => x.min > 0 && x.min <= 8 && x.before < 45 && x.after >= 45).sort((a, b) => a.min - b.min || b.after - a.after)[0] : undefined;
   const can3d = !!hourly && Object.keys(hourly).length > 0 && (isPast ? m === "actual" : true) && f.outflow.length === 5;
 
@@ -99,7 +106,7 @@ export default function ForecastView({ events, forecasts, validation, audience, 
       <PosterStrip venueTabs posters={posters} events={events} current={ev} now={now} onPick={(id) => { setEvent(id); setMode("pred"); }} size={sizes} />
 
       <section className="rise mt-4 overflow-hidden rounded-[28px] bg-deep text-white sm:grid sm:grid-cols-[1.6fr_1fr]">
-        <HeroArt ev={ev} />
+        <HeroArt />
         <div className="p-6 sm:p-9">
           <p className="flex flex-wrap items-center gap-2 text-[13px] font-bold text-white">
             <span className="rounded-full bg-white/12 px-2.5 py-1">{isPast ? `${ev.date.slice(0, 4)}년 ${ev.type === "baseball" ? "경기" : "공연"} · 예보 채점` : d === null ? "골목 예보" : d === 0 ? "오늘 공연" : `${d}일 뒤 공연`}</span>
@@ -114,11 +121,19 @@ export default function ForecastView({ events, forecasts, validation, audience, 
           ) : <h1 className="h1 mt-3">이 공연은 아직 예보가 없습니다</h1>}
           {isPast
             ? <p className="mt-3 text-[14px] leading-6 text-white/80">{f.hits !== null ? `공연 전 자료만으로 만든 예보를 실제 이동과 비교했습니다. 평소 패턴대로 찍었다면 ${f.naive.hits}곳입니다.` : "이 공연장의 첫 사례라 예보를 만들 자료가 없었습니다."}</p>
-            : <Facts tone="dark" className="mt-4" items={[
-                ["공연 끝", `${kClock(endMin(ev))}쯤`, ev.endAssumed ? "추정" : "공식"],
-                ["몰리는 시간", when, "끝난 뒤 첫 한 시간"],
-                ...(top ? [[`${top.name} 도착`, topMult ? `평소의 ${fmtMult(topMult)}` : `+${n(top.value)}건`, topMult ? `${n(top.usual ?? 0)}건 → ${n((top.usual ?? 0) + top.value)}건` : "평소보다", true] as [string, React.ReactNode, string, boolean]] : []),
-              ]} />}
+            : (
+              <div className="mt-5 grid grid-cols-2 gap-x-6 sm:gap-x-10">
+                {whenCells(ev, f.window).map((c) => <HeroCell key={c.label} {...c} />)}
+                {top && <HeroCell className={row2} accent label={`${top.name} 도착`} value={topMult ? `평소의 ${fmtMult(topMult)}` : `+${n(top.value)}건`} sub={topMult ? `${n(top.usual ?? 0)}건 → ${n((top.usual ?? 0) + top.value)}건` : "평소보다"} />}
+                {liveOf && liveEnd !== null && liveDur !== null && (
+                  <Link href="/report" className="order-last col-span-2 mt-4 flex items-start gap-2 rounded-2xl bg-white/8 px-4 py-3 text-[13px] leading-6 text-white/85">
+                    <span className="mt-0.5 shrink-0 rounded-full bg-mint px-2 text-[11px] font-extrabold leading-5 text-white">실측</span>
+                    <span>{liveOf.id === ev.id ? "오늘" : kDate(liveOf.date, liveOf.weekday)} 공연은 시작 <b className="num text-white">{Math.floor(liveDur / 60)}시간{liveDur % 60 ? ` ${liveDur % 60}분` : ""}</b> 뒤{liveOf.id === ev.id ? <>(<b className="num text-white">{kClock(liveEnd)}</b>)</> : ""}부터 빠져나갔습니다.{liveOf.id !== ev.id && <> 이번에도 같다면 <b className="num text-white">{kClock(liveEnd)}쯤</b>.</>}{liveSame && <> <b className="text-lamp">예보 시간대와 같습니다.</b></>} <span className="whitespace-nowrap text-white/60">올림픽공원 실시간 인구 →</span></span>
+                  </Link>
+                )}
+                <Weather ev={ev} variant="hero" className={row2} fallback={o0 ? <HeroCell className={row2} label="공연장을 떠나는 이동" value={`+${n(o0.value)}건`} sub={outMult ? `평소의 ${fmtMult(outMult)}` : undefined} /> : null} />
+              </div>
+            )}
         </div>
       </section>
 
@@ -129,7 +144,7 @@ export default function ForecastView({ events, forecasts, validation, audience, 
             <p className="text-[12px] font-bold text-pink-2">이 예보로 생기는 일 <span className="font-semibold text-ink-3">· 가상 상점 예시</span></p>
             <p className="mt-1 text-[17px] font-extrabold leading-6 tracking-tight">관객 <span className="text-navy">{demo.min}명</span>이 미리 고르면, {demo.name}이 <span className="text-navy">{kClock(demo.ext)}</span>까지 엽니다</p>
             <Facts className="mt-3" items={[
-              ["가게 도착", kClock(demo.arrive), "공연 끝 + 15분 + 이동"],
+              ["가게 도착", kClock(demo.arrive), `${f.window.officialStartHour !== undefined ? "앵콜 끝" : "공연 끝"} + 15분 + 이동`],
               [`평소 마감 ${kClock(demo.close)}`, `${Math.max(0, demo.before)}분`, "식사하기엔 짧음"],
               [`연장하면 ${kClock(demo.ext)}`, `${demo.after}분`, "앉아서 식사 가능", true],
             ]} />
@@ -141,9 +156,9 @@ export default function ForecastView({ events, forecasts, validation, audience, 
         </div>
       </section>
 
-      <div className="mt-4"><EventPicker events={events} current={ev} now={now} onPick={(id) => { setEvent(id); setMode("pred"); }} info={info} label="이 공연 · 달력과 지난 공연 채점" change="달력·지난 공연" /></div>
+      <div className="mt-4"><EventPicker events={events} current={ev} now={now} onPick={(id) => { setEvent(id); setMode("pred"); }} info={info} slim change="달력에서 고르기 · 지난 공연·경기 채점 보기" /></div>
 
-      <Section title={m === "actual" ? "실제로 관객이 향한 동네" : m === "naive" ? "평소 이 시간에 많이 가는 동네" : "관객이 향할 동네 다섯 곳"} sub={`${kDate(ev.date, ev.weekday)} ${when} · 공연이 끝난 뒤 첫 한 시간, 관객이 향하는 방향과 규모`}>
+      <Section title={m === "actual" ? "실제로 관객이 향한 동네" : m === "naive" ? "평소 이 시간에 많이 가는 동네" : "관객이 향할 동네 다섯 곳"} sub={`${when} · 끝난 뒤 첫 한 시간에 늘어나는 이동`}>
         {isPast && (
           <div className="mb-3 grid grid-cols-3 gap-2" role="tablist" aria-label="보기 전환">
             {([["pred", "예보"], ["actual", "실제"], ["naive", "평소 패턴"]] as [Mode, string][]).map(([k, label]) => (
@@ -171,7 +186,7 @@ export default function ForecastView({ events, forecasts, validation, audience, 
         {can3d && t3d && <p className="num mb-2 text-[13px] text-ink-2"><b className="text-ink">{kHour((f.window.startHour + f.outflow[hourIx].offset + 24) % 24)}부터 한 시간</b> · 공연장을 떠나는 이동 {f.outflow[hourIx].value >= 0 ? "+" : ""}{n(f.outflow[hourIx].value)}건 · 높이 = 그 동네 도착 증가분 · <b className="text-navy">진한 파랑</b> 예보 상위 5곳, 옅은 색 6~10위(올리면 이름) · 끌면 돌고 Shift+끌기로 옮깁니다{f.outflow[hourIx].offset === 0 ? "" : f.outflow[hourIx].offset < 0 ? " (공연 중)" : " (참고)"}</p>}
         <div className="card overflow-hidden lg:grid lg:grid-cols-[1.3fr_1fr]">
           <ForecastMap tower={can3d ? tower : undefined} towerTop={towerTop} towerMax={towerMax} towerKey={`${ev.id}:${m}:${tpos}`} towerInstant={t3d} rail={rt ? { key: `${routes.byEvent[ev.id]}`, stations: routes.stations, segs: rt.segs, stops: rt.stops, bus: (routes.bus[ev.venue] ?? []).filter((b) => buses.some((x) => x.no === b.no)), busSel: bus?.no, labels: [...new Set([...rt.branches.slice(0, 3).flatMap((b) => [b.board, b.toward[0]]), ...rows.flatMap((p) => (rt.dongs[p.dong]?.station ? [rt.dongs[p.dong].station!] : []))])].slice(0, 9) } : undefined}
-            areas={rows.map((p) => { const way = rt?.dongs[p.dong]; return { dong: p.dong, name: p.name, level: p.level, rank: p.rank, via: way?.mode, weight: m === "naive" ? undefined : Math.max(p.value, 0), note: m === "naive" || p.usual === undefined ? undefined : `${n(p.usual)}→${n(p.usual + p.value)}건` }; })} venue={{ ...VENUE_POS[ev.venue], name: ev.venue }} className="h-72 rounded-none sm:h-96 lg:h-full lg:min-h-[420px]" />
+            areas={rows.map((p) => { const way = rt?.dongs[p.dong]; return { dong: p.dong, name: p.name, level: p.level, rank: p.rank, via: way?.mode, weight: m === "naive" ? undefined : Math.max(p.value, 0) }; })} venue={{ ...VENUE_POS[ev.venue], name: ev.venue }} className="h-72 rounded-none sm:h-96 lg:h-full lg:min-h-[420px]" />
           <ol className="divide-y divide-line px-5">
             {rows.map((p) => {
               const mm = m === "naive" ? null : mult(p.usual, p.value);
@@ -181,7 +196,7 @@ export default function ForecastView({ events, forecasts, validation, audience, 
                   <div className="flex items-center gap-3">
                     <span className="num flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-navy text-[14px] font-extrabold text-white">{p.rank}</span>
                     <span className="flex-1 text-[16px] font-extrabold leading-6">{p.name}{p.gu && <span className="ml-1.5 text-[13px] font-semibold text-ink-3">{p.gu}</span>}</span>
-                    {isPast && m === "pred" ? <Tag tone={actualSet.has(p.dong) ? "ok" : "demo"}>{actualSet.has(p.dong) ? "맞음" : "빗나감"}</Tag> : mm ? <span className="num text-[19px] font-extrabold leading-6">{fmtMult(mm)}</span> : m !== "naive" && <span className="num text-[15px] font-extrabold">+{n(p.value)}건</span>}
+                    {isPast && m === "pred" ? <Tag tone={actualSet.has(p.dong) ? "ok" : "demo"}>{actualSet.has(p.dong) ? "맞음" : "빗나감"}</Tag> : m !== "naive" && <span className="num text-[17px] font-extrabold leading-6">+{n(p.value)}<span className="text-[13px]">건</span></span>}
                   </div>
                   {m !== "naive" && (
                     <div className="ml-11 mt-2">
@@ -189,7 +204,7 @@ export default function ForecastView({ events, forecasts, validation, audience, 
                         <div className="h-full bg-[#c4cad3]" style={{ width: `${(usual / maxTotal) * 100}%` }} />
                         <div className="h-full bg-amber" style={{ width: `${(Math.max(p.value, 0) / maxTotal) * 100}%` }} />
                       </div>
-                      <p className="num mt-1 text-[13px] text-ink-2">평소 {n(usual)}건 → <b className="text-ink">{n(total)}건</b>{p.share ? <span className="text-ink-3"> · 늘어난 이동의 {(p.share * 100).toFixed(1)}%가 이곳으로</span> : null}</p>
+                      <p className="num mt-1 text-[13px] text-ink-2">평소 {n(usual)}건 → <b className="text-ink">{n(total)}건</b>{mm ? <b className="text-navy"> · {fmtMult(mm)}</b> : null}</p>
                       {rt?.dongs[p.dong] && <p className="mt-0.5 text-[13px] text-ink-2">공연장에서 <b className="text-ink">{wayText(rt.dongs[p.dong])}</b></p>}
                     </div>
                   )}
@@ -206,7 +221,8 @@ export default function ForecastView({ events, forecasts, validation, audience, 
           </div>
         )}
         {bus && (
-          <div className="mt-3 rounded-2xl bg-night-3 p-4">
+          <details className="more mt-1"><summary>공연장 앞에서 타는 버스 노선별로 보기</summary>
+          <div className="mt-1 rounded-2xl bg-night-3 p-4">
             <p className="text-[13px] font-bold text-ink">공연장 앞에서 타는 버스 <span className="font-medium text-ink-3">· {bus.stop} 정류장(공연장에서 걸어서 {bus.walkMin}분)</span></p>
             <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="버스 노선">
               {buses.map((b) => <button key={b.no} type="button" aria-pressed={b.no === bus.no} onClick={() => setBusPick(b.no)} className="num min-h-[40px] rounded-full bg-white px-3.5 text-[14px] font-extrabold text-ink aria-pressed:bg-[#2f9e6b] aria-pressed:text-white">{b.no}</button>)}
@@ -221,12 +237,13 @@ export default function ForecastView({ events, forecasts, validation, audience, 
             </ul>
             <More label="이 숫자는 무엇인가요">{bus.no}번이 15정거장 안에 서는 동네 가운데 예상 이동이 큰 곳입니다. 건수는 그 동네로 가는 전체 예상 이동이고, 이 버스를 탄 사람 수가 아닙니다.</More>
           </div>
+          </details>
         )}
         <More label="숫자 읽는 법">{ev.venue}이 있는 동네에서 출발해 그 동네에 도착한 내국인 이동 건수입니다(서울시·KT 통신 데이터). {isPast ? "평소는 공연 없는 같은 요일 비교일의 중앙값입니다." : `${basisText(f, ev.artist, ev.venue)}의 기록으로 예보합니다.`} 이동 건수는 가게 손님 수와 다릅니다.</More>
       </Section>
 
       {rt && (
-        <Section title="관객이 지나가는 길목" sub="지하철 방향별 예상 이동과 지나가는 동네">
+        <Section icon="station" title="관객이 지나가는 길목" sub="지하철 방향별 예상 이동과 지나가는 동네">
           <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
             {rt.branches.filter((b) => b.flow >= 20).slice(0, 3).map((b) => { const to = routes.stations[b.toward[0]] ?? routes.stations[b.first]; const dir = to ? dirOf(VENUE_POS[ev.venue], { lat: to[0], lng: to[1] }) : null; return (
               <div key={b.first} className="card relative p-4">
@@ -263,20 +280,8 @@ export default function ForecastView({ events, forecasts, validation, audience, 
         </Section>
       )}
 
-      <div className="mt-6 grid gap-3 sm:grid-cols-2">
-        <Link href="/merchant" className="card flex items-center gap-4 p-5 transition hover:-translate-y-0.5">
-          <Icon name="shop" size={64} />
-          <span className="flex-1"><b className="block text-[17px] font-extrabold">가게 사장님</b><span className="text-[14px] text-ink-2">이 예보로 그날 장사 준비하기</span></span>
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber text-lg font-extrabold text-white" aria-hidden>→</span>
-        </Link>
-        <Link href="/audience" className="card flex items-center gap-4 p-5 transition hover:-translate-y-0.5">
-          <Icon name="audience" size={64} />
-          <span className="flex-1"><b className="block text-[17px] font-extrabold">공연 관객</b><span className="text-[14px] text-ink-2">막차 전에 들를 가게 고르기</span></span>
-          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-amber text-lg font-extrabold text-white" aria-hidden>→</span>
-        </Link>
-      </div>
 
-      <Section title="얼마나 맞나요?" sub={`지난 공연·경기 ${validation.evaluatedDays}일, 끝난 뒤 이동이 몰린 한 시간에 향한 동네를 그 행사 전 자료만으로 예보해 채점했습니다`}>
+      <Section icon="target" title="얼마나 맞나요?" sub={`지난 공연·경기 ${validation.evaluatedDays}일, 끝난 뒤 이동이 몰린 한 시간에 향한 동네를 그 행사 전 자료만으로 예보해 채점했습니다`}>
         <div className="card p-5">
           {([["프로젝트180 예보", v.meanHits60, "#2468f2"], ["평소 패턴대로 찍기", v.meanHitsNaive, "#c4cad3"]] as [string, number, string][]).map(([label, val, color]) => (
             <div key={label} className="mb-4 last:mb-0">
@@ -294,7 +299,7 @@ export default function ForecastView({ events, forecasts, validation, audience, 
         </div>
       </Section>
 
-      <Section title="누가 오나요?" right={<Tag tone="demo">AI 추정</Tag>}>
+      <Section icon="audience" title="누가 오나요?" right={<Tag tone="demo">AI 추정</Tag>}>
         <div className="card p-5">
           {a ? (
             <>
@@ -308,7 +313,7 @@ export default function ForecastView({ events, forecasts, validation, audience, 
         </div>
       </Section>
 
-      <Section title="언제 몰리나요?" sub={isPast ? "이 공연의 실제 기록" : "지난 공연들의 평균"}>
+      <Section icon="curtain" title="언제 몰리나요?" sub={isPast ? "이 공연의 실제 기록" : "지난 공연들의 평균"}>
         <div className="card p-5">
           {o0 && o0.usual !== undefined && (
             <p className="text-[16px] font-extrabold leading-7">예보 구간 한 시간, 공연장 동네를 떠나는 이동이<br /><span className="num">평소 {n(o0.usual)}건 → <span className="hl">{n(o0.usual + o0.value)}건</span></span>{outMult && <span className="num"> ({fmtMult(outMult)})</span>}</p>

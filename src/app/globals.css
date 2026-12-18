@@ -97,3 +97,6 @@ body { background: var(--color-night); color: var(--color-ink); font-family: var
 .time-slider::-moz-range-track { height: 6px; border-radius: 999px; background: var(--color-line); }
 .time-slider::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: var(--color-navy); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
 .time-slider::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: var(--color-navy); border: 3px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
+
+.xfer-dot { width: 26px; height: 26px; filter: drop-shadow(0 1px 3px rgba(2,32,71,.35)); pointer-events: none; }
+.xfer-dot svg { display: block; }

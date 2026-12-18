@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import type { Audience, Ev } from "@/lib/types";
 import { AudienceGlyph, Facts, More, SizeBars, sizeLevel } from "./ui";
-import { dday, endMin, fmtMin, kClock, toMin } from "@/lib/calc";
+import { dday, encoreOdds, encoreRange, endMin, fmtMin, kClock, toMin } from "@/lib/calc";
 
 type Kind = "upcoming" | "past";
 const DOW = ["일", "월", "화", "수", "목", "금", "토"];
@@ -15,7 +15,7 @@ const span = (e: Ev) => `${e.start}~${fmtMin(endMin(e))}`;
 
 /** 공연 고르기: 종류(다가오는 공연 / 2024년 채점) → 공연장 → 달력에서 공연 있는 날만 누른다 */
 export type EvInfo = Record<string, { /** 공연이 끝난 뒤 첫 한 시간, 공연장 동네에서 나가는 이동 증가분 */ size?: number; aud?: Audience["inferred"] }>;
-export default function EventPicker({ events, current, now, onPick, allowPast = true, kspoOnly = false, keepPast = false, info, label = "공연 고르기", change = "바꾸기" }: { /** 윗줄 이름과 여는 버튼 글자 */ label?: string; change?: string; info?: EvInfo; events: Ev[]; current: Ev; now: Date | null; onPick: (id: string) => void; allowPast?: boolean; kspoOnly?: boolean; /** 리포트: 이미 지난 공연도 고를 수 있게 */ keepPast?: boolean }) {
+export default function EventPicker({ events, current, now, onPick, allowPast = true, kspoOnly = false, keepPast = false, info, label = "공연 고르기", change = "바꾸기", slim = false }: { /** 달력을 여는 줄과 출처 링크만 보인다(공연 정보는 화면의 다른 곳에 있을 때) */ slim?: boolean; /** 윗줄 이름과 여는 버튼 글자 */ label?: string; change?: string; info?: EvInfo; events: Ev[]; current: Ev; now: Date | null; onPick: (id: string) => void; allowPast?: boolean; kspoOnly?: boolean; /** 리포트: 이미 지난 공연도 고를 수 있게 */ keepPast?: boolean }) {
   const [open, setOpen] = useState(false);
   const [kind, setKind] = useState<Kind | null>(null);
   const [venue, setVenue] = useState<string | null>(null);
@@ -53,6 +53,13 @@ export default function EventPicker({ events, current, now, onPick, allowPast = 
 
   return (
     <div>
+      {slim ? (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="chip min-h-[44px] px-4 text-[14px]">{open ? "달력 닫기" : change}</button>
+          {current.sources.slice(0, 2).map((x) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer" className="inline-flex min-h-[32px] items-center text-[12px] font-semibold text-navy underline-offset-2 hover:underline">{siteName(x.url)} ↗</a>)}
+          {current.encore && current.encore.sources.length > 0 && <More label="앵콜 근거"><span className="mb-1 block text-ink-2">{current.artist} <b className="text-ink">{encoreOdds(current)}</b>{encoreRange(current) && <> · 지난 공연 길이 {encoreRange(current)}</>} · 기사·후기로 확인한 비공식 기록</span>{current.encore.sources.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" className="mr-2 font-semibold text-navy underline-offset-2 hover:underline">지난 공연 기록 {i + 1} ↗</a>)}</More>}
+        </div>
+      ) : <>
       <p className="label">{label}</p>
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="field mt-1.5 flex h-auto min-h-[60px] w-full items-center gap-3 py-2.5 text-left">
         <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-navy text-white"><b className="num text-[11px] font-bold leading-3 opacity-80">{Number(current.date.slice(5, 7))}월</b><b className="num text-[15px] font-extrabold leading-5">{Number(current.date.slice(8, 10))}</b></span>
@@ -77,11 +84,11 @@ export default function EventPicker({ events, current, now, onPick, allowPast = 
       )}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 px-1 text-[12px]">
         {current.sources.slice(0, 2).map((x) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer" className="inline-flex min-h-[32px] items-center font-semibold text-navy underline-offset-2 hover:underline">{siteName(x.url)} ↗</a>)}
-        {current.encore && current.encore.sources.length > 0 && <More label="앵콜 근거">{current.encore.sources.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" className="mr-2 font-semibold text-navy underline-offset-2 hover:underline">지난 공연 기록 {i + 1} ↗</a>)}</More>}
+        {current.encore && current.encore.sources.length > 0 && <More label="앵콜 근거"><span className="mb-1 block text-ink-2">{current.artist} <b className="text-ink">{encoreOdds(current)}</b>{encoreRange(current) && <> · 지난 공연 길이 {encoreRange(current)}</>} · 기사·후기로 확인한 비공식 기록</span>{current.encore.sources.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" className="mr-2 font-semibold text-navy underline-offset-2 hover:underline">지난 공연 기록 {i + 1} ↗</a>)}</More>}
       </div>
         </div>
       </div>
-
+      </>}
 
       {open && (
         <div className="card rise mt-2 p-4">

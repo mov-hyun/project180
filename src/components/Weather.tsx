@@ -41,26 +41,27 @@ function Icon3D({ kind, night, size }: { kind: Kind; night: boolean; size: numbe
 }
 
 /** 공연이 끝날 무렵의 공연장 날씨(기상청 단기예보, 사흘 뒤까지). hero: 큰 아이콘과 작은 글씨 / chip: 한 줄 */
-export default function Weather({ ev, variant = "chip", tone = "light", className = "" }: { ev: Ev; variant?: "hero" | "chip"; tone?: "light" | "dark"; className?: string }) {
-  const [data, setData] = useState<WeatherFile | null>(null);
+export default function Weather({ ev, variant = "chip", tone = "light", className = "", fallback = null }: { /** 날씨 예보가 없을 때(사흘보다 먼 공연) 그 자리에 놓을 것 */ fallback?: React.ReactNode; ev: Ev; variant?: "hero" | "chip"; tone?: "light" | "dark"; className?: string;  }) {
+  const [data, setData] = useState<WeatherFile | null | undefined>(undefined);
   useEffect(() => { let on = true; load().then((d) => { if (on) setData(d); }); return () => { on = false; }; }, []);
-  if (ev.kind !== "upcoming" || !data) return null;
+  if (data === undefined && ev.kind === "upcoming") return null;
+  if (ev.kind !== "upcoming" || !data) return variant === "hero" ? <>{fallback}</> : null;
   const end = endMin(ev);
   const day = new Date(`${ev.date}T00:00:00+09:00`);
   const d = new Date(day.getTime() + Math.floor(end / 1440) * 86400e3 + 9 * 3600e3);
   const hour = Math.floor((end % 1440) / 60);
   const key = `${d.getUTCFullYear()}${String(d.getUTCMonth() + 1).padStart(2, "0")}${String(d.getUTCDate()).padStart(2, "0")}${String(hour).padStart(2, "0")}`;
   const w = data.venues[ev.venue]?.[key];
-  if (!w) return null;
+  if (!w) return variant === "hero" ? <>{fallback}</> : null;
   const kind = kindOf(w);
   const night = hour >= 18 || hour < 6;
   const b = data.base;
   const title = `기상청 단기예보 · ${Number(b.slice(4, 6))}월 ${Number(b.slice(6, 8))}일 ${Number(b.slice(8, 10))}시 발표`;
   if (variant === "hero") return (
-    <div className={`flex flex-col items-center text-center text-white ${className}`} title={title}>
-      <span className="sm:hidden"><Icon3D kind={kind} night={night} size={64} /></span>
-      <span className="hidden sm:block"><Icon3D kind={kind} night={night} size={104} /></span>
-      <span className="num -mt-1 rounded-full bg-black/55 px-2 py-0.5 text-[11px] leading-4"><b className="text-[12px]">{LABEL[kind]} {w.tmp}°</b> <span className="text-white/75">끝날 무렵 · 비 {w.pop}%</span></span>
+    <div className={`min-w-0 text-white ${className}`} title={title}>
+      <p className="text-[12px] font-semibold leading-5 text-white/60">끝날 무렵 날씨</p>
+      <p className="num flex h-8 items-center gap-2 whitespace-nowrap text-[20px] font-extrabold sm:text-[22px]"><span className="-my-2 shrink-0"><Icon3D kind={kind} night={night} size={44} /></span>{LABEL[kind]} {w.tmp}°</p>
+      <p className="num text-[12px] leading-5 text-white/60">비 올 확률 {w.pop}%</p>
     </div>
   );
   return (

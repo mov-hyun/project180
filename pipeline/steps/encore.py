@@ -49,6 +49,9 @@ def build():
             end = max(end, _min(e["start"]) + e["durationMin"])
         e["encore"] = {
             "endMin": int(round(end / 5) * 5), "n": len(samples), "actualMedianMin": int(round(actual)),
+            # 이번 공연의 공지(없으면 150분 가정) 길이보다 10분 넘게 길었던 기록 수, 가장 짧았던·길었던 기록
+            "over": sum(1 for _, v in samples if v > (e["durationMin"] or 150) + 10),
+            "minMin": int(round(min(v for _, v in samples))), "maxMin": int(round(max(v for _, v in samples))),
             "confidence": (a.get("summary") or {}).get("confidence") or "낮음",
             "sources": [s["url"] for s, _ in samples][:4],
         }
