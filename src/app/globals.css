@@ -1,0 +1,75 @@
+@import "tailwindcss";
+
+@theme {
+  /* 무채색 바탕 + 강조색 하나(파랑). 색은 정보가 있을 때만 쓴다 */
+  --color-night: #ffffff;   /* 화면 바탕(순백) */
+  --color-night-2: #ffffff; /* 카드 */
+  --color-night-3: #f2f4f6; /* 채운 면: 입력칸·칩·카드 안 칸 */
+  --color-line: #e5e8eb;
+  --color-ink: #191f28;
+  --color-ink-2: #4e5968;
+  --color-ink-3: #6b7684;
+  --color-navy: #2468f2;    /* 강조색: 버튼·링크·공연일 수치 (흰 글자 4.9:1) */
+  --color-navy-2: #1a55d1;
+  --color-deep: #191f28;    /* 밤 장면 카드 */
+  --color-amber: #2468f2;   /* (예전 노랑 자리) 공연일에 늘어난 만큼 */
+  --color-amber-2: #2468f2;
+  --color-lamp: #6ea8ff;    /* 어두운 면 위 강조 */
+  --color-mid: #8db4fa;
+  --color-low: #d3e3fd;
+  --color-tint: #e9f1fe;    /* 강조색 옅은 면 */
+  --color-ok: #087443;
+  --color-warn: #e03131;
+  --color-pink: #ef5ba1;
+  --font-weight-black: 800;
+  --font-weight-extrabold: 700;
+  --font-sans: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", sans-serif;
+}
+
+html { background: var(--color-night); color-scheme: light; }
+body { background: var(--color-night); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.6; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; word-break: keep-all; }
+* { -webkit-tap-highlight-color: transparent; }
+.card { background: #fff; border-radius: 24px; box-shadow: 0 0 0 1px rgba(2,32,71,.05), 0 8px 28px rgba(2,32,71,.06); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 14px; font-weight: 700; font-size: 15px; letter-spacing: -0.01em; transition: transform .12s ease, background .12s ease; }
+.btn:active { transform: scale(.98); }
+.btn-primary { background: var(--color-navy); color: #fff; }
+.btn-primary:hover { background: var(--color-navy-2); }
+.btn-accent { background: var(--color-navy); color: #fff; }
+.btn-ghost { background: var(--color-night-3); color: var(--color-ink-2); }
+.btn:disabled { opacity: .45; }
+.btn:focus-visible, .chip:focus-visible, a:focus-visible, select:focus-visible { outline: 3px solid #0082ff; outline-offset: 2px; }
+.hl { color: var(--color-navy); }
+/* 파란 면 위 강조: 노란 바탕 + 진한 글자 (노랑 글자는 대비가 낮아 쓰지 않는다) */
+.lampmark { color: var(--color-lamp); }
+.field { width: 100%; min-height: 50px; border-radius: 14px; border: 0; background: var(--color-night-3); color: var(--color-ink); padding: 0 16px; font-size: 16px; font-weight: 600; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .12s ease, background .12s ease; }
+.field:focus { outline: none; background: #fff; box-shadow: inset 0 0 0 2px var(--color-navy); }
+.chip { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--color-night-3); font-weight: 600; font-size: 14px; color: var(--color-ink-2); transition: background .12s ease, color .12s ease; }
+.chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-ink); color: #fff; font-weight: 700; }
+.label { font-size: 13px; color: var(--color-ink-2); font-weight: 600; }
+.num { font-variant-numeric: tabular-nums; letter-spacing: -0.02em; }
+.h1 { font-size: 24px; line-height: 1.3; font-weight: 700; letter-spacing: -0.035em; }
+@media (min-width: 640px) { .h1 { font-size: 32px; } }
+/* 지도 위 동네 표시: 번호 동그라미만 두고, 올리거나 누르면 이름과 건수가 뜬다 */
+.dong-label { position: relative; display: block; padding: 0; border: 0; background: none; cursor: pointer; font-weight: 800; font-size: 13px; color: var(--color-ink); white-space: nowrap; }
+.dong-label span { position: absolute; top: 50%; left: 100%; transform: translateY(-50%); margin-left: 6px; display: none; align-items: center; padding: 5px 11px; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(2,32,71,.28); }
+.dong-label.left span { left: auto; right: 100%; margin: 0 6px 0 0; }
+.dong-label:hover span, .dong-label:focus-visible span, .dong-label.open span { display: flex; }
+.maplibregl-marker:has(.dong-label:hover), .maplibregl-marker:has(.dong-label.open) { z-index: 6; }
+.dong-label i { font-style: normal; font-weight: 700; margin-left: 6px; color: var(--color-navy); font-size: 12px; }
+.dong-label b { display: flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 50%; font-size: 12px; background: var(--color-ink); color: #fff; border: 2px solid #fff; box-shadow: 0 1px 6px rgba(2,32,71,.35); }
+.flow-head { width: 0; height: 0; border-left: 10px solid #e03131; border-top: 5.5px solid transparent; border-bottom: 5.5px solid transparent; filter: drop-shadow(0 0 1px #fff); pointer-events: none; }
+/* 좁은 화면: 지도 이름표는 순위와 동네 이름만(건수는 바로 아래 목록에) */
+.st-label { font-size: 11px; font-weight: 700; color: var(--color-ink); white-space: nowrap; pointer-events: none; text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff; }
+@keyframes pulse-ring { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(2.6); opacity: 0; } }
+.venue-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--color-navy); border: 3px solid #fff; box-shadow: 0 2px 6px rgba(2,32,71,.4); position: relative; }
+.venue-dot::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid var(--color-navy); animation: pulse-ring 1.8s ease-out infinite; }
+.shop-dot { width: 18px; height: 18px; border-radius: 50%; background: var(--color-navy); border: 3px solid #fff; box-shadow: 0 1px 5px rgba(2,32,71,.35); }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.rise { animation: rise .45s ease both; }
+@media (prefers-reduced-motion: reduce) { .rise, .venue-dot::after { animation: none; } }
+@media print {
+  html, body { background: #fff !important; }
+  .no-print { display: none !important; }
+  .card { box-shadow: none !important; border: 1px solid #ddd; break-inside: avoid; }
+  @page { size: A4; margin: 14mm; }
+}

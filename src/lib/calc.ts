@@ -1,0 +1,85 @@
+import type { DowKey, Ev, Home, Shop, Station } from "./types";
+
+export const toMin = (hhmm: string) => { const [h, m] = hhmm.split(":").map(Number); return h * 60 + m; };
+export const fmtMin = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, "0")}:${String(Math.round(m) % 60).padStart(2, "0")}`;
+/** 자정을 넘긴 시각은 "24:10"처럼 적는다 → 화면에는 "0:10(다음 날)" 대신 "00:10"으로 */
+export const fmtClock = (m: number) => fmtMin(m);
+
+const HOLIDAYS = new Set(["2026-12-25", "2027-01-01", "2027-02-06", "2027-02-07", "2027-02-08", "2027-02-09"]);
+export function dowKey(ev: Ev): DowKey {
+  if (ev.weekday === "일" || HOLIDAYS.has(ev.date)) return "holiday";
+  if (ev.weekday === "토") return "saturday";
+  return "weekday";
+}
+export function endMin(ev: Ev) { return toMin(ev.start) + (ev.durationMin ?? 150); }
+
+export function walkMin(aLat: number, aLng: number, bLat: number, bLng: number) {
+  const p = Math.PI / 180;
+  const x = (bLng - aLng) * p * Math.cos(((aLat + bLat) / 2) * p);
+  const y = (bLat - aLat) * p;
+  return Math.max(2, Math.round((Math.hypot(x, y) * 6371000 * 1.3) / 75));
+}
+
+export type StayPlan = {
+  station: Station; lastDeparture: number; route: string; exact: boolean; rideMin: number;
+  arriveShop: number; leaveBy: number; /** 가게에서 일어날 시각 = min(막차 역산, 가게 마감) */ leaveShop: number; closeMin: number; stayMin: number; walkToStation: number;
+};
+/** 가게 하나에 대해: 퇴장(종료+15분) → 가게 도착 → (머무름) → 역까지 도보 → 막차 10분 전 승강장 */
+export function planFor(ev: Ev, shop: Shop, home: Home, stations: Station[], closeAt: string, rules = { exitBufferMin: 15, safetyMarginMin: 10 }): StayPlan | null {
+  const dk = dowKey(ev);
+  const end = endMin(ev);
+  let best: StayPlan | null = null;
+  for (const o of home.options) {
+    const st = stations.find((s) => s.id === o.boarding);
+    if (!st) continue;
+    const last = toMin(o.lastDeparture[dk]);
+    const w = o.walkMin ?? walkMin(shop.lat, shop.lng, st.lat, st.lng);
+    const arrive = end + rules.exitBufferMin + shop.walkMinFromVenue;
+    const leaveBy = last - rules.safetyMarginMin - w;
+    const close = toMin(closeAt);
+    const stay = Math.min(leaveBy, close) - arrive;
+    const plan: StayPlan = { station: st, lastDeparture: last, route: o.route, exact: o.exact, rideMin: o.rideMin, arriveShop: arrive, leaveBy, leaveShop: Math.min(leaveBy, close), closeMin: close, stayMin: stay, walkToStation: w };
+    if (!best || plan.leaveBy > best.leaveBy) best = plan;
+  }
+  return best;
+}
+/** 공연 후 골목에서 쓸 수 있는 전체 시간(퇴장 완료 ~ 가장 늦은 탑승역 막차 10분 전) */
+export function budgetMin(ev: Ev, home: Home, rules = { exitBufferMin: 15, safetyMarginMin: 10 }) {
+  const dk = dowKey(ev);
+  const last = Math.max(...home.options.map((o) => toMin(o.lastDeparture[dk])));
+  return last - rules.safetyMarginMin - (endMin(ev) + rules.exitBufferMin);
+}
+export function dday(dateStr: string, now: Date) {
+  const d = new Date(dateStr + "T00:00:00+09:00").getTime();
+  const t = new Date(now.toLocaleDateString("en-CA", { timeZone: "Asia/Seoul" }) + "T00:00:00+09:00").getTime();
+  return Math.round((d - t) / 86400000);
+}
+export const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
+
+/** 쉬운 말 시각: 22 → "밤 10시" */
+export function kHour(h: number) {
+  const x = ((h % 24) + 24) % 24;
+  if (x === 0) return "밤 12시";
+  if (x < 6) return `새벽 ${x}시`;
+  if (x < 12) return `오전 ${x}시`;
+  if (x === 12) return "낮 12시";
+  if (x < 18) return `오후 ${x - 12}시`;
+  if (x < 21) return `저녁 ${x - 12}시`;
+  return `밤 ${x - 12}시`;
+}
+export function kClock(min: number) { const m = Math.round(min) % 60; return `${kHour(Math.floor(min / 60))}${m ? ` ${m}분` : ""}`; }
+export const kDate = (date: string, weekday?: string) => `${Number(date.slice(5, 7))}월 ${Number(date.slice(8, 10))}일${weekday ? `(${weekday})` : ""}`;
+/** 받침에 따라 으로/로 */
+export function ro(word: string) {
+  const c = word.charCodeAt(word.length - 1);
+  if (c < 0xac00 || c > 0xd7a3) return /[1378]$/.test(word) ? "으로" : "로";
+  const jong = (c - 0xac00) % 28;
+  return jong === 0 || jong === 8 ? "로" : "으로";
+}
+
+/** 평소 대비 배수. 평소값이 작으면(20건 미만) 배수가 부풀려 보이므로 null → 화면은 늘어난 건수만 적는다 */
+export function mult(usual: number | undefined, value: number) {
+  if (usual === undefined || usual < 20) return null;
+  return (usual + value) / usual;
+}
+export const fmtMult = (m: number) => `${m >= 10 ? Math.round(m) : m.toFixed(1)}배`;

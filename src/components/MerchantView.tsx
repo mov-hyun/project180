@@ -1,0 +1,317 @@
+"use client";
+import Link from "next/link";
+import { useMemo, useState } from "react";
+import { QRCodeSVG } from "qrcode.react";
+import type { Audience, Ev, Forecast, Prep, Routes, Shop } from "@/lib/types";
+import { dday, endMin, fmtMult, kClock, kDate, kHour, mult } from "@/lib/calc";
+import { aggregate } from "@/lib/agg";
+import { actions, useMounted, useStore } from "@/lib/store";
+import DemoSteps from "./DemoSteps";
+import { Hechi, Icon, Section, Tag } from "./ui";
+
+const UNTIL: [string, string][] = [["23:00", "밤 11시"], ["23:30", "밤 11시 반"], ["24:00", "밤 12시"], ["24:30", "밤 12시 반"], ["25:00", "새벽 1시"]];
+const MIN: [number, string][] = [[0, "조건 없이"], [4, "4명"], [8, "8명"], [15, "15명"], [30, "30명"]];
+const QTY: [number, string][] = [[0, "안 해요"], [20, "20개"], [30, "30개"], [40, "40개"], [50, "50개"]];
+const untilLabel = (t?: string) => UNTIL.find(([k]) => k === t)?.[1] ?? (t ? kClock(Number(t.split(":")[0]) * 60 + Number(t.split(":")[1])) : "");
+const hoursOf = (f: Forecast) => `${kHour(f.window.startHour)}~${kHour(f.window.endHour).replace(/^(새벽|오전|낮|오후|저녁|밤) /, "")}`;
+const n = (x: number) => Math.round(x).toLocaleString();
+
+/** 올린 사진을 가운데 정사각형 480px JPEG로 줄인다(휴대폰 원본은 수 MB라 그대로 저장하지 않는다) */
+async function shrink(file: File): Promise<string | undefined> {
+  const url = URL.createObjectURL(file);
+  try {
+    const img = new Image();
+    img.src = url;
+    await img.decode();
+    const side = Math.min(img.naturalWidth, img.naturalHeight), c = document.createElement("canvas");
+    c.width = c.height = 480;
+    c.getContext("2d")!.drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, 480, 480);
+    return c.toDataURL("image/jpeg", 0.72);
+  } catch { return undefined; } finally { URL.revokeObjectURL(url); }
+}
+
+export default function MerchantView({ events, forecasts, audience, prep, shops, routes }: { events: Ev[]; forecasts: Forecast[]; audience: Audience[]; prep: Prep[]; shops: Shop[]; routes: Routes }) {
+  const st = useStore();
+  const mounted = useMounted();
+  const now = useMemo(() => (mounted ? new Date() : null), [mounted]);
+  const fById = useMemo(() => new Map(forecasts.map((f) => [f.eventId, f])), [forecasts]);
+
+  const routeOf = (id: string) => routes.sets[routes.byEvent[id]];
+  // 예보에 오르는 동네 전체(공연장 두 곳의 상위 5곳) + 관객이 지나가는 길목 동네
+  const dongs = useMemo(() => {
+    const m = new Map<string, { code: string; name: string; gu: string; dates: Set<string>; nights: number; pass?: boolean }>();
+    const left = events.filter((e) => !now || dday(e.date, now) >= 0);
+    for (const e of left.length ? left : events) { for (const p of fById.get(e.id)?.predicted ?? []) { const d = m.get(p.dong) ?? { code: p.dong, name: p.name, gu: p.gu, dates: new Set<string>(), nights: 0 }; d.dates.add(e.date); d.nights = d.dates.size; m.set(p.dong, d); } }
+    for (const e of left.length ? left : events) { for (const x of routes.sets[routes.byEvent[e.id]]?.along ?? []) { const d = m.get(x.dong) ?? { code: x.dong, name: x.name, gu: x.gu, dates: new Set<string>(), nights: 0, pass: true }; if (d.pass) { d.dates.add(e.date); d.nights = d.dates.size; } m.set(x.dong, d); } }
+    return [...m.values()].sort((a, b) => a.gu.localeCompare(b.gu, "ko") || a.name.localeCompare(b.name, "ko"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [events, fById, now]);
+  const pilotDongs = useMemo(() => new Set(shops.map((s) => s.dong)), [shops]);
+  const dong = dongs.find((d) => d.code === st.dong) ?? dongs.find((d) => d.name === "방이1동") ?? dongs[0];
+  // 동네 고르기: 구 → 동 두 단계. 구만 바꿔 둘러볼 때는 guPick, 동을 누르면 그 동의 구로 돌아간다
+  const [guPick, setGuPick] = useState<string>();
+  const gus = useMemo(() => [...new Set(dongs.map((d) => d.gu))], [dongs]);
+  const gu = guPick ?? dong.gu;
+
+  // 우리 동네 공연 달력: 이 동네가 상위 5곳에 드는 밤
+  const nights = useMemo(() => events
+    .filter((e) => !now || dday(e.date, now) >= 0)
+    .map((e) => ({ ev: e, f: fById.get(e.id)!, score: fById.get(e.id)?.predicted.find((p) => p.dong === dong.code), along: routeOf(e.id)?.along.find((x) => x.dong === dong.code) }))
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    .filter((x) => x.score || x.along), [events, fById, dong.code, now]);
+  const byVenue = useMemo(() => {
+    const m = new Map<string, { venue: string; usual: number; value: number; m: number | null; count: number }>();
+    for (const x of nights) { if (!x.score) continue; const v = m.get(x.ev.venue) ?? { venue: x.ev.venue, usual: x.score!.usual ?? 0, value: x.score!.value, m: mult(x.score!.usual, x.score!.value), count: 0 }; v.count++; m.set(x.ev.venue, v); }
+    return [...m.values()];
+  }, [nights]);
+  const cur = nights.find((x) => x.ev.id === st.eventId) ?? nights.find((x) => now && dday(x.ev.date, now) >= 3) ?? nights[0];
+
+  const isPilot = pilotDongs.has(dong.code);
+  const pool = shops.filter((s) => s.dong === dong.code);
+  const shop = pool.find((s) => s.id === st.shopId) ?? pool.find((s) => !s.seed.registered) ?? pool[0];
+  const [until, setUntil] = useState("23:30");
+  const [minP, setMinP] = useState(4);
+  const [qty, setQty] = useState(30);
+  const [menu, setMenu] = useState("");
+  const [ticket, setTicket] = useState("");
+  const [photo, setPhoto] = useState<string>();
+  const [editing, setEditing] = useState(false);
+  const [more, setMore] = useState(false);
+
+  if (!cur) return <p className="card p-5">이 동네로 관객이 향하는 공연이 아직 없습니다.</p>;
+  const { ev, f, score, along } = cur;
+  const way = routeOf(ev.id)?.dongs[dong.code];
+  const a = audience.find((x) => x.eventId === ev.id);
+  const kit = shop && prep.find((p) => p.eventId === ev.id && p.dong === shop.dong);
+  const agg = aggregate(ev, shops, st, now ?? new Date(ev.date));
+  const row = shop ? agg.rows.find((r) => r.shop.id === shop.id) : undefined;
+  const showForm = !!row && (!row.registered || editing);
+  const origin = mounted ? window.location.origin : "";
+  const mm = score ? mult(score.usual, score.value) : null;
+  const usual = score?.usual ?? 0, total = usual + (score?.value ?? 0);
+  const alertOn = (st.alertDongs ?? []).includes(dong.code);
+  const maxSlot = Math.max(...(row?.slots.map((s) => s.n) ?? [1]), 1);
+
+  function submit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!shop) return;
+    actions.register({ eventId: ev.id, shopId: shop.id, extendedUntil: until, takeoutQty: qty, specialMenu: menu.trim().slice(0, 30), price: "", foreignMenu: false, minPeople: minP, ticketSet: ticket.trim().slice(0, 24), photo });
+    setEditing(false);
+    requestAnimationFrame(() => document.getElementById("done")?.scrollIntoView({ behavior: "smooth", block: "start" }));
+  }
+  const resetForm = () => { setUntil("23:30"); setMinP(4); setQty(30); setMenu(""); setTicket(""); setPhoto(undefined); setEditing(false); };
+  const pickNight = (id: string) => { actions.set({ eventId: id }); resetForm(); window.scrollTo({ top: 0, behavior: "smooth" }); };
+
+  return (
+    <div className="mx-auto max-w-xl">
+      <div>
+        <p className="label">우리 동네 <span className="font-semibold text-ink-3">· 구를 고르고 동을 누르세요</span></p>
+        <div className="mt-1.5 flex flex-wrap gap-1.5" role="group" aria-label="자치구">
+          {gus.map((g) => <button key={g} type="button" aria-pressed={g === gu} className="chip min-h-[40px] px-3.5 text-[13px]" onClick={() => setGuPick(g)}>{g}</button>)}
+        </div>
+        <div className="mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-night-3 p-2.5" role="group" aria-label={`${gu} 동네`}>
+          {dongs.filter((d) => d.gu === gu).map((d) => (
+            <button key={d.code} type="button" aria-pressed={d.code === dong.code} onClick={() => { actions.set({ dong: d.code, shopId: undefined, eventId: undefined }); setGuPick(undefined); resetForm(); }}
+              className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-bold text-ink aria-pressed:bg-navy aria-pressed:text-white">
+              <i className={`inline-block h-2 w-2 rounded-full ${d.pass ? "border border-current" : "bg-current"}`} aria-hidden />{d.name}
+            </button>
+          ))}
+        </div>
+        <p className="mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-ink-3"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-ink-3" aria-hidden />관객이 향하는 동네</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-ink-3" aria-hidden />지나가는 길목</span><span className="text-ink-2">{dong.name}: {dong.pass ? "관객이 지나가는 밤" : "공연 있는 밤"} {dong.nights}일</span></p>
+      </div>
+      {isPilot && shop && (
+        <label className="mt-3 block">
+          <span className="label">우리 가게 <span className="font-medium text-ink-3">· 시연용 가상 상점</span></span>
+          <select className="field mt-1.5" value={shop.id} onChange={(e) => { actions.set({ shopId: e.target.value }); resetForm(); }}>
+            {pool.map((x) => <option key={x.id} value={x.id}>{x.name} · {x.category}{agg.rows.find((r) => r.shop.id === x.id)?.registered ? " (등록됨)" : ""}</option>)}
+          </select>
+        </label>
+      )}
+
+      <section className="rise relative mt-4 rounded-[28px] bg-deep p-6 text-white sm:p-8">
+        <Hechi pose="phone" h={104} className="absolute right-3 top-[52px] sm:hidden" />
+        <Hechi pose="phone" h={150} className="absolute right-8 top-8 hidden sm:block" />
+        <p className="flex items-center gap-2 text-[14px] font-bold text-white"><Icon name="message" size={28} />공연 사흘 전, 이런 문자를 받습니다</p>
+        <p className="mt-4 text-[15px] font-bold text-white/80">{shop ? shop.name : dong.name} 사장님,</p>
+        <h1 className="mt-1 text-[26px] font-black leading-[1.2] tracking-tight sm:text-[30px]">{kDate(ev.date, ev.weekday)}<br /><span className="lampmark">{hoursOf(f)}</span></h1>
+        {score ? (
+          <>
+        <p className="mt-3 text-[18px] font-extrabold leading-8">{dong.name} 도착이 {mm ? <>평소의 <span className="lampmark">{fmtMult(mm)}</span></> : <>평소보다 <span className="lampmark">+{n(score!.value)}건</span></>}</p>
+        <div className="mt-3 rounded-2xl bg-white/8 p-4">
+          {[["평소 이 시간", usual, "#c4cad3"], ["공연일", total, "#2468f2"]].map(([label, val, color]) => (
+            <div key={label as string} className="mb-2.5 flex items-center gap-3 last:mb-0">
+              <span className="w-[86px] shrink-0 text-[13px] font-semibold text-white/70">{label}</span>
+              <span className="h-3.5 flex-1 overflow-hidden rounded-full bg-white/10"><i className="block h-full rounded-full" style={{ width: `${Math.max(3, ((val as number) / Math.max(total, 1)) * 100)}%`, background: color as string }} /></span>
+              <span className="num w-[62px] text-right text-[15px] font-black">{n(val as number)}건</span>
+            </div>
+          ))}
+          <p className="mt-2 text-[12px] leading-5 text-white/65">공연장 동네에서 출발해 {dong.name}에 도착한 이동 건수 · 서울시·KT 통신 데이터</p>
+        </div>
+          </>
+        ) : along && (
+          <>
+            <p className="mt-3 text-[18px] font-extrabold leading-8">{dong.name} 역을 지나가는 관객 <span className="lampmark">+{n(along.pass)}건</span></p>
+            <div className="mt-3 rounded-2xl bg-white/8 p-4 text-[14px] leading-7 text-white/85">
+              <p><b className="text-white">{along.stations.slice(0, 2).map((x) => `${x}역`).join("·")}</b>을 지나 집으로 가는 길목입니다.</p>
+              {along.alight > 0 && <p>이 동네에 도착하는 이동도 <b className="text-white">+{n(along.alight)}건</b> 늘어납니다.</p>}
+              <p className="mt-1 text-[12px] leading-5 text-white/65">수단을 가리지 않은 예상 이동을 지하철 가장 빠른 길에 얹은 값 · 서울시·KT 통신 데이터, 서울교통공사 시간표</p>
+            </div>
+          </>
+        )}
+        {(way || (score && along)) && (
+          <p className="mt-3 flex flex-wrap gap-1.5 text-[13px] font-semibold text-white/90">
+            {way && <span className="rounded-full bg-white/12 px-2.5 py-1">공연장에서 {way.mode === "walk" ? `걸어서 ${way.min}분` : `지하철 ${way.min}분 · ${way.station}역`}</span>}
+            {score && along && <span className="rounded-full bg-white/12 px-2.5 py-1">{along.stations[0]}역을 지나가는 관객 +{n(along.pass)}건</span>}
+          </p>
+        )}
+        <p className="mt-3 text-[15px] leading-7 text-white/75">{ev.artist} 공연({ev.venue})이 {kClock(endMin(ev))}쯤 끝납니다{ev.endAssumed ? "(추정)" : ""}.</p>
+        {a && <p className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px] font-semibold text-white/90"><span className="text-white/60">예상 관객</span>{[a.inferred.genderSkew, a.inferred.ageBands.join("·"), `외국인 ${a.inferred.foreignLevel}`].map((k) => <span key={k} className="rounded-full bg-white/12 px-2.5 py-1">{k}</span>)}</p>}
+        {ev.venue !== "KSPO DOME" && <p className="mt-2 text-[13px] leading-6 text-white/60">고척스카이돔은 2024년 공연 표본이 {f.trainEventIds.length}일뿐이라 참고용입니다. 얼마나 맞는지는 KSPO DOME에서만 채점했습니다.</p>}
+      </section>
+
+      {!isPilot || !shop || !row ? (
+        <section className="card mt-6 p-6">
+          <h2 className="text-[18px] font-black tracking-tight">{dong.name}은 예보 문자부터 열려 있습니다</h2>
+          <p className="mt-2 text-[15px] leading-7 text-ink-2">관객에게 가게를 안내하는 기능은 공연장에서 걸어갈 수 있는 <b className="text-ink">방이1·2동</b>에서 먼저 시범 운영합니다. {dong.name}은 공연 사흘 전 예보 문자를 받아 볼 수 있습니다.{along && <> 길목 가게라면 이 숫자에 맞춰 <b className="text-ink">가는 길에 들르는 관객</b>을 위한 포장 메뉴와 티켓 혜택을 준비해 보세요.</>}</p>
+          <button type="button" aria-pressed={alertOn} className={`btn mt-4 w-full ${alertOn ? "btn-ghost" : "btn-accent"}`} onClick={() => actions.set({ alertDongs: alertOn ? (st.alertDongs ?? []).filter((c) => c !== dong.code) : [...(st.alertDongs ?? []), dong.code] })}>{alertOn ? "✓ 신청했습니다 (시연)" : `${dong.name} 예보 문자 받기`}</button>
+          <p className="mt-2 text-[12px] text-ink-3">시연이라 전화번호를 받지 않고, 실제 문자도 보내지 않습니다.</p>
+        </section>
+      ) : showForm ? (
+        <form onSubmit={submit} className="mt-8">
+          <h2 className="text-[19px] font-black tracking-tight">그날, 이렇게 준비할게요</h2>
+          <p className="mt-1 text-[14px] leading-6 text-ink-2">예보만으로 손님이 늘지는 않습니다. 준비를 등록하면 공연 관객의 귀갓길 안내에 우리 가게가 올라갑니다.</p>
+
+          <fieldset className="mt-6">
+            <legend className="flex items-center gap-2 text-[16px] font-extrabold"><Icon name="late-open" size={36} />몇 시까지 여시나요?</legend>
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">{UNTIL.map(([k, l]) => <button key={k} type="button" className="chip px-1 text-[14px]" aria-pressed={until === k} onClick={() => setUntil(k)}>{l}</button>)}</div>
+          </fieldset>
+          <fieldset className="mt-6">
+            <legend className="flex items-center gap-2 text-[16px] font-extrabold"><Icon name="crowd" size={36} />몇 명이 미리 고르면 늦게까지 여시겠어요?</legend>
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">{MIN.map(([k, l]) => <button key={k} type="button" className="chip px-1 text-[14px]" aria-pressed={minP === k} onClick={() => setMinP(k)}>{l}</button>)}</div>
+            <p className="mt-2 text-[13px] leading-6 text-ink-2">{minP === 0 ? "관객 수와 상관없이 그날 늦게까지 엽니다." : <>미리 고른 관객이 <b className="text-ink">{minP}명</b>이 되면 연장영업이 확정됩니다. 안 모이면 평소대로 닫으면 됩니다.</>}</p>
+          </fieldset>
+          <fieldset className="mt-6">
+            <legend className="flex items-center gap-2 text-[16px] font-extrabold"><Icon name="takeout" size={36} />포장은 몇 개까지 되나요?</legend>
+            <div className="mt-2 grid grid-cols-3 gap-2 sm:grid-cols-5">{QTY.map(([k, l]) => <button key={k} type="button" className="chip px-1 text-[14px]" aria-pressed={qty === k} onClick={() => setQty(k)}>{l}</button>)}</div>
+          </fieldset>
+          <div className="mt-6">
+            <label htmlFor="menu" className="flex items-center gap-2 text-[16px] font-extrabold"><Icon name="special-menu" size={36} />그날만 파는 메뉴 <span className="text-[13px] font-semibold text-ink-3">없으면 비워 두세요</span></label>
+            <input id="menu" className="field mt-2" maxLength={30} placeholder="예: 앵콜 국밥 세트 9,000원" value={menu} onChange={(e) => setMenu(e.target.value)} />
+          </div>
+          <div className="mt-6">
+            <label htmlFor="ticket" className="flex items-center gap-2 text-[16px] font-extrabold"><Icon name="visit-check" size={36} />공연 티켓 보여 주면 <span className="text-[13px] font-semibold text-ink-3">없으면 비워 두세요</span></label>
+            <input id="ticket" className="field mt-2" maxLength={24} placeholder="예: 음료 1잔, 교자 3개 추가" value={ticket} onChange={(e) => setTicket(e.target.value)} />
+            <p className="mt-1.5 text-[13px] text-ink-3">관객이 가게에서 그날 공연 티켓(종이·휴대폰)을 보여 주면 드립니다.</p>
+          </div>
+          <div className="mt-6">
+            <p className="text-[16px] font-extrabold">음식 사진 <span className="text-[13px] font-semibold text-ink-3">없어도 됩니다</span></p>
+            <div className="mt-2 flex items-center gap-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {photo && <img src={photo} alt="올린 음식 사진" className="h-20 w-20 rounded-2xl object-cover" />}
+              <label className="btn btn-ghost cursor-pointer focus-within:ring-2 focus-within:ring-navy">
+                {photo ? "다시 찍기·고르기" : "사진 찍기·고르기"}
+                <input type="file" accept="image/*" className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) setPhoto(await shrink(f)); }} />
+              </label>
+              {photo && <button type="button" className="min-h-[44px] px-2 text-[14px] font-semibold text-ink-3" onClick={() => setPhoto(undefined)}>지우기</button>}
+            </div>
+            <p className="mt-1.5 text-[13px] text-ink-3">관객이 가게를 고를 때 함께 보입니다. 시연에서는 이 기기에만 저장됩니다.</p>
+          </div>
+          <button className="btn btn-accent mt-7 min-h-[60px] w-full text-[17px]" type="submit">이대로 등록하기</button>
+          {editing && <button type="button" className="btn btn-ghost mt-2 w-full" onClick={() => setEditing(false)}>취소</button>}
+        </form>
+      ) : (
+        <section id="done" className="mt-6 scroll-mt-4">
+          <div className="card p-6">
+            <div className="flex items-center gap-3">
+              {row.confirmed ? <Hechi pose="cheer" h={76} /> : <Icon name="crowd" size={56} />}
+              <div>
+                <h2 className="text-[20px] font-black leading-8 tracking-tight">{row.minPeople === 0 ? "등록 끝났습니다" : row.confirmed ? "연장영업 확정" : <>{row.need}명 더 모이면 확정</>}</h2>
+                <p className="text-[14px] text-ink-2">{untilLabel(row.extendedUntil)}까지{row.takeoutQty ? ` · 포장 ${row.takeoutQty}개` : ""}{row.specialMenu ? ` · ${row.specialMenu}` : ""}{!row.local ? " · 시연용 등록" : ""}</p>
+              </div>
+            </div>
+            {(row.ticketSet || row.photo) && (
+              <div className="mt-3 flex items-center gap-3 rounded-2xl bg-night-3 p-2.5">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {row.photo && <span className="relative shrink-0"><img src={row.photo} alt="" className="h-16 w-16 rounded-xl object-cover" />{row.photoExample && <span className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-[10px] font-semibold text-white">예시 사진</span>}</span>}
+                <p className="text-[14px] leading-6 text-ink-2">{row.ticketSet ? <>공연 티켓 보여 주면 <b className="text-navy">{row.ticketSet}</b></> : "관객이 가게를 고를 때 이 사진이 함께 보입니다."}</p>
+              </div>
+            )}
+            {row.minPeople > 0 && (
+              <div className="mt-4">
+                <div className="h-4 overflow-hidden rounded-full bg-night-3"><div className="h-full rounded-full transition-all" style={{ width: `${Math.min(100, (row.preselect / row.minPeople) * 100)}%`, background: row.confirmed ? "#0c8f5a" : "#2468f2" }} /></div>
+                <p className="num mt-1.5 text-[14px] text-ink-2">미리 고른 관객 <b className="text-ink">{row.preselect}명</b> / 최소 {row.minPeople}명</p>
+              </div>
+            )}
+            <p className="mt-5 text-[12px] text-ink-3"><Tag tone="demo">시연 숫자</Tag> 넣어 둔 예시 기록 + 이 기기에서 만든 기록</p>
+            <div className="mt-2 grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-night-3 p-4 text-center"><p className="num text-[32px] font-black leading-none">{row.preselect}<span className="text-[16px]">명</span></p><p className="mt-1.5 text-[14px] font-bold text-ink-2">미리 고른 관객</p></div>
+              <div className="rounded-2xl bg-night-3 p-4 text-center"><p className="num text-[32px] font-black leading-none">{row.linked + row.walkin}<span className="text-[16px]">명</span></p><p className="mt-1.5 text-[14px] font-bold text-ink-2">QR로 확인한 방문</p></div>
+            </div>
+
+            <h3 className="mt-6 text-[16px] font-black">미리 고른 손님이 오는 시간</h3>
+            {row.slots.length > 0 ? (
+              <ul className="mt-2 space-y-2">
+                {row.slots.map((s) => (
+                  <li key={s.t} className="flex items-center gap-3">
+                    <span className="num w-[104px] shrink-0 text-[15px] font-bold">{kClock(s.t)}</span>
+                    <span className="h-5 flex-1 overflow-hidden rounded-md bg-night-3"><i className="block h-full rounded-md bg-navy" style={{ width: `${(s.n / maxSlot) * 100}%` }} /></span>
+                    <span className="num w-10 text-right text-[15px] font-black">{s.n}명</span>
+                  </li>
+                ))}
+              </ul>
+            ) : <p className="mt-2 rounded-2xl bg-night-3 p-4 text-[14px] leading-6 text-ink-2">아직 고른 관객이 없습니다. 관객이 우리 가게를 고르면, 몇 시에 몇 명이 오는지 여기에 나옵니다.</p>}
+            <button type="button" className="btn btn-ghost mt-4 w-full" onClick={() => { setUntil(row.extendedUntil ?? "23:30"); setQty(row.takeoutQty ?? 30); setMenu(row.specialMenu ?? ""); setTicket(row.ticketSet ?? ""); setPhoto(row.photoExample ? undefined : row.photo); setMinP(row.minPeople); setEditing(true); }}>준비 내용 바꾸기</button>
+          </div>
+
+          <div id="qr" className="card mt-4 scroll-mt-4 p-6 text-center">
+            <h3 className="text-[17px] font-black">가게에 붙여 두는 QR</h3>
+            <p className="mt-1 text-[14px] text-ink-2">관객이 찍으면 “QR로 확인한 방문”이 늘어납니다.</p>
+            <div className="mx-auto mt-4 inline-block rounded-2xl border border-line bg-white p-3">{mounted && <QRCodeSVG value={`${origin}/visit?s=${shop.id}&e=${ev.id}`} size={168} level="M" fgColor="#191f28" />}</div>
+            <div className="mt-4 grid gap-2 sm:grid-cols-2">
+              <Link className="btn btn-primary" href={`/visit?s=${shop.id}&e=${ev.id}`}>관객처럼 찍어 보기</Link>
+              <Link className="btn btn-ghost" href={`/poster?s=${shop.id}&e=${ev.id}`}>포스터로 인쇄</Link>
+            </div>
+          </div>
+        </section>
+      )}
+
+      <Section title="우리 동네 공연 달력" sub={`${dong.name}${dong.pass ? "을 관객이 지나가는 밤" : "으로 관객이 향하는 밤"} · 앞으로 ${new Set(nights.map((x) => x.ev.date)).size}일`}>
+        <div className="mb-3 space-y-1.5">
+          {byVenue.map((v) => (
+            <p key={v.venue} className="num rounded-2xl bg-night-3 px-4 py-3 text-[14px] leading-6 text-ink-2"><b className="text-ink">{v.venue}</b> 공연이 끝난 뒤 한 시간 · {v.m ? <>평소 {n(v.usual)}건 → <b className="text-ink">{n(v.usual + v.value)}건 ({fmtMult(v.m)})</b></> : <b className="text-ink">평소보다 +{n(v.value)}건</b>} · {v.count}번</p>
+          ))}
+        </div>
+        <ul className="card divide-y divide-line overflow-hidden">
+          {(more ? nights : nights.slice(0, 5)).map((x) => {
+            const d = now ? dday(x.ev.date, now) : 0;
+            const on = x.ev.id === ev.id;
+            return (
+              <li key={x.ev.id}>
+                <button type="button" aria-pressed={on} onClick={() => pickNight(x.ev.id)} className={`flex min-h-[72px] w-full items-center gap-3 px-5 py-3 text-left ${on ? "bg-[#e9f1fe]" : ""}`}>
+                  <span className="w-[68px] shrink-0 text-center"><b className="num block text-[17px] font-black leading-6">{Number(x.ev.date.slice(5, 7))}/{Number(x.ev.date.slice(8, 10))}</b><span className="text-[12px] font-bold text-ink-3">{x.ev.weekday}요일</span></span>
+                  <span className="flex-1"><b className="block text-[15px] leading-6">{hoursOf(x.f)}</b><span className="text-[13px] text-ink-2">{x.ev.artist} · {x.ev.venue}</span></span>
+                  <span className="num shrink-0 rounded-full bg-night-3 px-3 py-1 text-[13px] font-bold text-ink-2">{d === 0 ? "오늘" : `${d}일 뒤`}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="mt-3 text-[13px] leading-6 text-ink-3">이동 건수는 그 공연장의 2024년 공연일 평균이고, 공연마다 달라지는 것은 날짜와 시간대입니다.</p>
+        {!more && nights.length > 5 && <button type="button" className="btn btn-ghost mt-3 w-full" onClick={() => setMore(true)}>{nights.length - 5}번 더 보기</button>}
+      </Section>
+
+      {kit && (
+        <Section title="이런 준비가 도움이 됩니다" right={<Tag tone="demo">AI 작성</Tag>}>
+          <ul className="card divide-y divide-line px-5">
+            {[...kit.checklist.slice(0, 3), ...(kit.foreignTip ? [kit.foreignTip] : [])].map((c) => (
+              <li key={c} className="flex items-start gap-3 py-4 text-[15px] font-semibold leading-7"><span className="mt-1 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-amber text-[13px] font-black text-white">✓</span>{c.replace(/^\d+회차 모두 /, "")}</li>
+            ))}
+          </ul>
+          <p className="mt-3 text-[13px] leading-6 text-ink-3">{dong.name}에서 밤 9~12시 매출 비중이 높고 예상 관객의 연령·성별과 맞는 업종: <b className="text-ink-2">{kit.topCategories.map((c) => c.name).join(" · ")}</b> · 서울시 상권분석서비스 추정매출</p>
+        </Section>
+      )}
+
+      <DemoSteps at={row?.local && row.mine ? 4 : 2} />
+    </div>
+  );
+}

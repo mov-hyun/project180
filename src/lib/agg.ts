@@ -1,0 +1,66 @@
+import type { Ev, Shop } from "./types";
+import type { State } from "./store";
+import { dday, endMin, toMin } from "./calc";
+
+export type Slot = { t: number; n: number };
+export type ShopAgg = {
+  shop: Shop; registered: boolean; local: boolean; extendedUntil?: string; takeoutQty?: number; specialMenu?: string; foreignMenu?: boolean;
+  /** 공연 티켓을 보여 주면 주는 것 */ ticketSet?: string; /** 음식 사진. photoExample이면 업종별 예시 사진 */ photo?: string; photoExample: boolean;
+  /** 미리 고른 관객(명) */ preselect: number; linked: number; walkin: number; mine: number;
+  /** 연장영업 최소 인원(0 = 조건 없음) */ minPeople: number; confirmed: boolean; need: number; slots: Slot[];
+};
+const FOOD: Record<string, string> = { 한식: "hansik", 분식: "bunsik", "치킨·호프": "hof", 일식: "ilsik", "카페·디저트": "cafe", 양식: "yangsik" };
+const hash = (id: string) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0);
+/** 시연용 가상 상점의 최소 인원: 다섯 곳 중 한 곳은 아직 모으는 중으로 둔다 */
+function seedMin(shop: Shop) {
+  const r = hash(shop.id) % 5;
+  return r === 0 ? 30 : r === 4 ? 0 : r === 3 ? 8 : 4;
+}
+const SHAPE = [0.3, 0.26, 0.18, 0.12, 0.09, 0.05];
+const round10 = (m: number) => Math.round(m / 10) * 10;
+/** 가게 도착 예상 시각(분): 종료 + 퇴장 15분 + 도보 */
+export const arriveAt = (ev: Ev, shop: Shop) => round10(endMin(ev) + 15 + shop.walkMinFromVenue);
+
+/** 집계 = 시드(시연용, 2026년 이후 공연에만) + 이 기기 기록. 방문 시드는 공연일이 지났을 때만 더한다. */
+export function aggregate(ev: Ev, shops: Shop[], st: State, now: Date, assumeHappened = false) {
+  const seeded = ev.kind === "upcoming";
+  const happened = assumeHappened || dday(ev.date, now) < 0;
+  const rows: ShopAgg[] = shops.map((shop) => {
+    const reg = st.regs.find((r) => r.eventId === ev.id && r.shopId === shop.id);
+    const base = arriveAt(ev, shop);
+    // 시연용 등록은 관객이 마감 20분 전까지 도착할 수 있는 공연에만 붙인다
+    const seedReg = seeded && shop.seed.registered && endMin(ev) + 15 + shop.walkMinFromVenue <= toMin(shop.seed.extendedUntil ?? shop.closesAt) - 20;
+    const sels = st.sels.filter((s) => s.eventId === ev.id && s.shopId === shop.id);
+    const vis = st.visits.filter((v) => v.eventId === ev.id && v.shopId === shop.id);
+    const seedPeople = seedReg ? shop.seed.preselect : 0;
+    const people = seedPeople + sels.reduce((a, s) => a + (s.people ?? 1), 0);
+    const minPeople = reg ? reg.minPeople ?? 0 : seedReg ? seedMin(shop) : 0;
+    const by = new Map<number, number>();
+    const lastSlot = toMin(reg?.extendedUntil ?? (seedReg ? shop.seed.extendedUntil : undefined) ?? shop.closesAt) - 20;
+    const shape = SHAPE.filter((_, i) => i === 0 || base + i * 10 <= lastSlot);
+    const wsum = shape.reduce((a, w) => a + w, 0) || 1;
+    let left = seedPeople;
+    shape.forEach((w, i) => { const n = i === shape.length - 1 ? left : Math.min(left, Math.round((seedPeople * w) / wsum)); left -= n; if (n > 0) by.set(base + i * 10, n); });
+    for (const s of sels) { const t = round10(s.arriveAt ?? base); by.set(t, (by.get(t) ?? 0) + (s.people ?? 1)); }
+    const registered = !!reg || seedReg;
+    const example = !reg && seedReg && shop.seed.specialMenu && FOOD[shop.category] ? `/food/${FOOD[shop.category]}.webp` : undefined;
+    return {
+      shop, registered, local: !!reg,
+      extendedUntil: reg?.extendedUntil ?? (seedReg ? shop.seed.extendedUntil : undefined),
+      takeoutQty: reg?.takeoutQty ?? (seedReg ? shop.seed.takeoutQty : undefined),
+      specialMenu: reg?.specialMenu ?? (seedReg ? shop.seed.specialMenu : undefined),
+      foreignMenu: reg?.foreignMenu,
+      ticketSet: reg ? reg.ticketSet || undefined : seedReg ? shop.seed.ticketSet : undefined,
+      photo: reg?.photo ?? example, photoExample: !reg?.photo && !!example,
+      preselect: people, mine: sels.length,
+      linked: (seedReg && happened ? shop.seed.visits : 0) + vis.filter((v) => v.selId).reduce((a, v) => a + (sels.find((s) => s.id === v.selId)?.people ?? 1), 0),
+      walkin: vis.filter((v) => !v.selId).length,
+      minPeople, confirmed: registered && people >= minPeople, need: Math.max(0, minPeople - people),
+      slots: [...by.entries()].sort((a, b) => a[0] - b[0]).map(([t, n]) => ({ t, n })),
+    };
+  });
+  const sum = (f: (r: ShopAgg) => number) => rows.reduce((a, r) => a + f(r), 0);
+  const preselect = sum((r) => r.preselect), linked = sum((r) => r.linked);
+  const reg = rows.filter((r) => r.registered);
+  return { rows, total: { shops: rows.length, registered: reg.length, confirmed: reg.filter((r) => r.confirmed).length, preselect, linked, walkin: sum((r) => r.walkin), conv: preselect > 0 ? linked / preselect : null, happened, seeded } };
+}
