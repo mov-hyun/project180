@@ -45,7 +45,7 @@ export default function PosterStrip({ events, current, now, onPick, size, poster
           {SOON.map((v) => <span key={v} className="inline-flex min-h-[36px] items-center gap-1.5 rounded-xl border border-dashed border-line px-3 text-[13px] font-semibold text-ink-3">{v}<span className="text-[11px] font-bold">확장 예정</span></span>)}
         </div>
       )}
-      <div ref={box} className="-mx-4 mt-2 flex snap-x gap-2.5 overflow-x-auto px-4 pb-2 sm:mx-0 sm:px-0">
+      <div ref={box} className="-mx-4 flex snap-x scroll-px-4 gap-2.5 overflow-x-auto px-4 pb-2 pt-2 sm:-mx-2 sm:scroll-px-2 sm:px-2">
         {groups.map((g, i) => {
           const e = g.evs[0], on = g.key === curKey;
           const game = e.type === "baseball";
@@ -54,7 +54,7 @@ export default function PosterStrip({ events, current, now, onPick, size, poster
           const n = Math.round(on && size?.[current.id] !== undefined ? size[current.id] : Math.max(...g.evs.map((x) => size?.[x.id] ?? 0)));
           return (
             <button key={g.key} type="button" aria-pressed={on} onClick={() => onPick((on ? current : e).id)}
-              className={`relative flex aspect-[3/4] w-[128px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl p-3 text-left text-white transition sm:w-[148px] ${on ? "ring-4 ring-navy ring-offset-2" : "opacity-80 hover:opacity-100"}`}
+              className={`relative flex aspect-[3/4] w-[128px] shrink-0 snap-start flex-col justify-between overflow-hidden rounded-2xl p-3 text-left text-white transition sm:w-[148px] ${on ? "ring-4 ring-navy ring-offset-2 ring-offset-night" : "opacity-80 hover:opacity-100"}`}
               style={{ background: `linear-gradient(155deg, ${a} 10%, ${b} 100%)` }}>
               {game ? (
                 <span className="pointer-events-none absolute inset-x-0 top-[26%] text-center" aria-hidden>

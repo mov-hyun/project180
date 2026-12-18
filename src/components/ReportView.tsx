@@ -31,7 +31,9 @@ export default function ReportView({ events, forecasts, validation, shops, openC
   const regRows = agg.rows.filter((r) => r.registered).sort((a, b) => Number(b.local) - Number(a.local) || b.preselect - a.preselect);
   const byDong = ["방이1동", "방이2동", "귀갓길 길목 역"].map((d) => { const rs = agg.rows.filter((r) => (d === "귀갓길 길목 역" ? !!r.shop.via : !r.shop.via && r.shop.dongName === d)); return { d, reg: rs.filter((r) => r.registered).length, pre: rs.reduce((a, r) => a + r.preselect, 0), vis: rs.reduce((a, r) => a + r.linked + r.walkin, 0) }; });
   // 당일 실시간 인구: 이 공연 기록이 없으면 같은 공연의 앞선 회차 기록을 보여 준다
-  const liveOf = live[ev.id] ? ev : events.filter((e) => live[e.id] && e.title === ev.title && e.date < ev.date).sort((a, b) => b.date.localeCompare(a.date))[0];
+  //  그것도 없으면 같은 공연장에서 가장 최근에 기록한 공연
+  const liveOf = live[ev.id] ? ev : events.filter((e) => live[e.id] && e.title === ev.title && e.date < ev.date).sort((a, b) => b.date.localeCompare(a.date))[0]
+    ?? events.filter((e) => live[e.id] && e.venue === ev.venue && e.date < ev.date).sort((a, b) => b.date.localeCompare(a.date))[0];
   const actualSet = new Set((f?.actual ?? []).map((x) => x.dong));
   const max = Math.max(t.preselect, 1);
   const funnel: [string, string, number, string, string][] = [["shop", "준비한 가게", t.registered, "곳", "#2468f2"], ["audience", "미리 고른 관객", t.preselect, "명", "#2468f2"], ["visit-check", "QR로 확인한 방문", visits, "명", "#0c8f5a"]];
@@ -111,7 +113,7 @@ export default function ReportView({ events, forecasts, validation, shops, openC
         )}
 
         {liveOf && (
-          <Section icon="crowd" title={liveOf.id === ev.id ? "공연장 일대 실제 인구" : `같은 공연 ${kDate(liveOf.date, liveOf.weekday)} 회차의 실제 인구`} right={<Tag tone="ok">실측</Tag>}>
+          <Section icon="crowd" title={liveOf.id === ev.id ? "공연장 일대 실제 인구" : liveOf.title === ev.title ? `같은 공연 ${kDate(liveOf.date, liveOf.weekday)} 회차의 실제 인구` : `가장 최근 기록 · ${kDate(liveOf.date, liveOf.weekday)} ${liveOf.artist} 공연의 실제 인구`} right={<Tag tone="ok">실측</Tag>}>
             <LivePop live={live[liveOf.id]} of={liveOf} ev={ev} estFemale={estFemale[liveOf.id]} />
           </Section>
         )}

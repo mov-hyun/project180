@@ -14,8 +14,8 @@ export function LevelMeter({ level, word = true }: { level: string; word?: boole
   const n = LEVEL_N[level] ?? 0;
   return (
     <span className="inline-flex items-center gap-2" aria-label={`관객 이동 ${LEVEL_WORD[level] ?? ""}`}>
-      <span className="flex items-end gap-[3px]">{[1, 2, 3].map((i) => <i key={i} className="w-[7px] rounded-sm" style={{ height: 8 + i * 5, background: i <= n ? "#2468f2" : "#e5e8eb" }} />)}</span>
-      {word && <span className="text-[14px] font-extrabold" style={{ color: level === "하" ? "#8b95a1" : "#2468f2" }}>{LEVEL_WORD[level]}</span>}
+      <span className="flex items-end gap-[3px]">{[1, 2, 3].map((i) => <i key={i} className="w-[7px] rounded-sm" style={{ height: 8 + i * 5, background: i <= n ? "var(--color-amber)" : "var(--color-line)" }} />)}</span>
+      {word && <span className="text-[14px] font-extrabold" style={{ color: level === "하" ? "#8b95a1" : "var(--color-amber)" }}>{LEVEL_WORD[level]}</span>}
     </span>
   );
 }
@@ -278,7 +278,7 @@ export function Spread({ values, days, mean, band }: { values: number[]; days: S
       <line x1="14" x2="306" y1="48" y2="48" stroke="#d5dbe3" strokeWidth="1" />
       {lo < 0 && <line x1={X(0)} x2={X(0)} y1="44" y2="52" stroke="#9aa4b2" strokeWidth="1" />}
       {pts.map((p, i) => (
-        <circle key={i} cx={p.x} cy={p.y} r="4" fill={p.d.w >= 0.7 ? "#2468f2" : p.d.w >= 0.35 ? "#8fb2f7" : "#ffffff"} stroke={p.d.w >= 0.35 ? "#2468f2" : "#aab4c2"} strokeWidth="1.5">
+        <circle key={i} cx={p.x} cy={p.y} r="4" fill={p.d.w >= 0.7 ? "#2468f2" : p.d.w >= 0.35 ? "#8fb2f7" : "var(--color-night-2)"} stroke={p.d.w >= 0.35 ? "#2468f2" : "#aab4c2"} strokeWidth="1.5">
           <title>{`${p.d.date.slice(0, 4)}.${p.d.date.slice(4, 6)}.${p.d.date.slice(6)} ${p.d.name} ${sign(p.v)}건`}</title>
         </circle>
       ))}
@@ -291,7 +291,7 @@ export function Spread({ values, days, mean, band }: { values: number[]; days: S
       <span className="text-ink-2">점 1개 = 지난 공연 하루 · 색 = 이번 공연과 닮은 정도</span>
       {same && <span className="flex items-center gap-1"><LegendDot fill="#2468f2" stroke="#2468f2" />많이 닮음</span>}
       {near && <span className="flex items-center gap-1"><LegendDot fill="#8fb2f7" stroke="#2468f2" />조금 닮음</span>}
-      {far && <span className="flex items-center gap-1"><LegendDot fill="#fff" stroke="#aab4c2" />덜 닮음</span>}
+      {far && <span className="flex items-center gap-1"><LegendDot fill="var(--color-night-2)" stroke="#aab4c2" />덜 닮음</span>}
       {band && <span className="flex items-center gap-1"><i className="inline-block h-2.5 w-4 rounded-sm bg-tint" />절반이 든 범위</span>}
       <span className="flex items-center gap-1"><i className="inline-block h-3 w-[2px] bg-ink" />이번 예보</span>
     </p>

@@ -2,7 +2,7 @@
 import { useMemo, useState } from "react";
 import type { Audience, Ev } from "@/lib/types";
 import { AudienceGlyph, Facts, More, SizeBars, sizeLevel } from "./ui";
-import { dday, encoreOdds, encoreRange, endMin, fmtMin, kClock, toMin } from "@/lib/calc";
+import { dday, encoreOdds, encoreRange, endMin, fmtMin, kClock, toMin, encoreBasis } from "@/lib/calc";
 
 type Kind = "upcoming" | "past";
 const DOW = ["일", "월", "화", "수", "목", "금", "토"];
@@ -57,23 +57,23 @@ export default function EventPicker({ events, current, now, onPick, allowPast = 
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="chip min-h-[44px] px-4 text-[14px]">{open ? "달력 닫기" : change}</button>
           {current.sources.slice(0, 2).map((x) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer" className="inline-flex min-h-[32px] items-center text-[12px] font-semibold text-navy underline-offset-2 hover:underline">{siteName(x.url)} ↗</a>)}
-          {current.encore && current.encore.sources.length > 0 && <More label="앵콜 근거"><span className="mb-1 block text-ink-2">{current.artist} <b className="text-ink">{encoreOdds(current)}</b>{encoreRange(current) && <> · 지난 공연 길이 {encoreRange(current)}</>} · 기사·후기로 확인한 비공식 기록</span>{current.encore.sources.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" className="mr-2 font-semibold text-navy underline-offset-2 hover:underline">지난 공연 기록 {i + 1} ↗</a>)}</More>}
+          {current.encore && current.encore.sources.length > 0 && <More label="앵콜 근거"><span className="mb-1 block text-ink-2">{current.artist} <b className="text-ink">{encoreOdds(current)}</b>{encoreRange(current) && <> · 지난 공연 길이 {encoreRange(current)}</>}{current.encore.by === "model" && <> · 예상 종료는 실제 종료 기록 136건으로 학습한 값(2026년 17회 채점 평균 오차 15분, 공지 시각 그대로는 37분)</>} · 기사·후기로 확인한 비공식 기록</span>{current.encore.sources.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" className="mr-2 font-semibold text-navy underline-offset-2 hover:underline">지난 공연 기록 {i + 1} ↗</a>)}</More>}
         </div>
       ) : <>
       <p className="label">{label}</p>
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="field mt-1.5 flex h-auto min-h-[60px] w-full items-center gap-3 py-2.5 text-left">
         <span className="flex h-11 w-11 shrink-0 flex-col items-center justify-center rounded-xl bg-navy text-white"><b className="num text-[11px] font-bold leading-3 opacity-80">{Number(current.date.slice(5, 7))}월</b><b className="num text-[15px] font-extrabold leading-5">{Number(current.date.slice(8, 10))}</b></span>
         <span className="min-w-0 flex-1">
-          <b className="flex items-center gap-1.5 text-[15px] leading-6"><span className="truncate">{current.artist}</span>{current.style && <span className="shrink-0 rounded-full bg-white px-2 py-0.5 text-[11px] font-bold text-ink-2">{current.style}</span>}</b>
+          <b className="flex items-center gap-1.5 text-[15px] leading-6"><span className="truncate">{current.artist}</span>{current.style && <span className="shrink-0 rounded-full bg-night-2 px-2 py-0.5 text-[11px] font-bold text-ink-2">{current.style}</span>}</b>
           <span className="block truncate text-[13px] text-ink-2">{current.kind === "past" ? `${current.date.slice(0, 4)}년 · ` : ""}{current.weekday}요일 · {short(current.venue)}{left !== null ? (left === 0 ? " · 오늘" : ` · ${left}일 뒤`) : " · 예보 채점"}</span>
         </span>
-        <span className="shrink-0 rounded-full bg-white px-3 py-1.5 text-[13px] font-bold text-navy">{open ? "닫기" : change}</span>
+        <span className="shrink-0 rounded-full bg-night-2 px-3 py-1.5 text-[13px] font-bold text-navy">{open ? "닫기" : change}</span>
       </button>
       <div className="mt-2 flex flex-col gap-1.5 sm:flex-row sm:items-center sm:gap-4">
       <Facts className="sm:flex-[1.3]" items={[
         ["시작", kClock(toMin(current.start))],
         ["공식 종료", current.endAssumed ? <span className="text-ink-3">미공지</span> : kClock(endMin(current)), current.endAssumed && !current.encore ? `2시간 30분이면 ${kClock(endMin(current))}` : undefined],
-        ...(current.encore ? [["앵콜 포함 예상", `${kClock(current.encore.endMin)}쯤`, `비공식 추정 · ${current.encore.n}회 기록`, true] as [string, React.ReactNode, string, boolean]] : []),
+        ...(current.encore ? [["앵콜 포함 예상", `${kClock(current.encore.endMin)}쯤`, encoreBasis(current), true] as [string, React.ReactNode, string, boolean]] : []),
       ]} />
         <div className="min-w-0 sm:flex-1">
       {curInfo && (curInfo.size || curInfo.aud) && (
@@ -84,7 +84,7 @@ export default function EventPicker({ events, current, now, onPick, allowPast = 
       )}
       <div className="mt-1 flex flex-wrap items-center gap-x-3 px-1 text-[12px]">
         {current.sources.slice(0, 2).map((x) => <a key={x.url} href={x.url} target="_blank" rel="noreferrer" className="inline-flex min-h-[32px] items-center font-semibold text-navy underline-offset-2 hover:underline">{siteName(x.url)} ↗</a>)}
-        {current.encore && current.encore.sources.length > 0 && <More label="앵콜 근거"><span className="mb-1 block text-ink-2">{current.artist} <b className="text-ink">{encoreOdds(current)}</b>{encoreRange(current) && <> · 지난 공연 길이 {encoreRange(current)}</>} · 기사·후기로 확인한 비공식 기록</span>{current.encore.sources.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" className="mr-2 font-semibold text-navy underline-offset-2 hover:underline">지난 공연 기록 {i + 1} ↗</a>)}</More>}
+        {current.encore && current.encore.sources.length > 0 && <More label="앵콜 근거"><span className="mb-1 block text-ink-2">{current.artist} <b className="text-ink">{encoreOdds(current)}</b>{encoreRange(current) && <> · 지난 공연 길이 {encoreRange(current)}</>}{current.encore.by === "model" && <> · 예상 종료는 실제 종료 기록 136건으로 학습한 값(2026년 17회 채점 평균 오차 15분, 공지 시각 그대로는 37분)</>} · 기사·후기로 확인한 비공식 기록</span>{current.encore.sources.map((u, i) => <a key={u} href={u} target="_blank" rel="noreferrer" className="mr-2 font-semibold text-navy underline-offset-2 hover:underline">지난 공연 기록 {i + 1} ↗</a>)}</More>}
       </div>
         </div>
       </div>
@@ -95,7 +95,7 @@ export default function EventPicker({ events, current, now, onPick, allowPast = 
           {allowPast && count("past") > 0 && (
             <div role="tablist" aria-label="공연 종류" className="grid grid-cols-2 gap-1 rounded-2xl bg-night-3 p-1">
               {([["upcoming", "다가오는 공연", "예보 보기"], ["past", pool.some((e) => e.type === "baseball") ? "지난 공연·경기" : "지난 공연", "예보가 맞았는지 보기"]] as [Kind, string, string][]).map(([kk, a, b]) => (
-                <button key={kk} type="button" role="tab" aria-selected={k === kk} onClick={() => { setKind(kk); setMonth(null); setDay(null); }} className={`min-h-[56px] rounded-xl px-2 py-1.5 text-center ${k === kk ? "bg-white shadow-sm" : "text-ink-2"}`}>
+                <button key={kk} type="button" role="tab" aria-selected={k === kk} onClick={() => { setKind(kk); setMonth(null); setDay(null); }} className={`min-h-[56px] rounded-xl px-2 py-1.5 text-center ${k === kk ? "bg-night-2 shadow-sm" : "text-ink-2"}`}>
                   <b className="block text-[14px] leading-5">{a} <span className="num text-ink-3">{count(kk)}</span></b><span className="block text-[12px] leading-4 text-ink-3">{b}</span>
                 </button>
               ))}
@@ -125,7 +125,7 @@ export default function EventPicker({ events, current, now, onPick, allowPast = 
                   const allGocheok = evs.every((e) => e.venue !== "KSPO DOME");
                   return (
                     <button key={d} type="button" onClick={() => tapDay(d)} aria-pressed={!!sel} aria-label={`${Number(d.slice(5, 7))}월 ${n}일, ${evs.map((e) => `${e.artist} ${short(e.venue)}`).join(", ")}`} className="flex h-11 items-center justify-center">
-                      <span className={`num relative flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-extrabold ${sel ? "bg-amber text-white ring-2 ring-navy" : day === d ? "bg-navy-2 text-white" : allGocheok ? "border-2 border-navy bg-white text-navy" : "bg-navy text-white"}`}>
+                      <span className={`num relative flex h-10 w-10 items-center justify-center rounded-full text-[15px] font-extrabold ${sel ? "bg-amber text-white ring-2 ring-navy" : day === d ? "bg-navy-2 text-white" : allGocheok ? "border-2 border-navy bg-night-2 text-navy" : "bg-navy text-white"}`}>
                         {n}{evs.length > 1 && <i className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-amber text-[10px] font-extrabold not-italic text-white">{evs.length}</i>}
                       </span>
                     </button>
@@ -134,7 +134,7 @@ export default function EventPicker({ events, current, now, onPick, allowPast = 
               </div>
               <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] text-ink-2">
                 <span className="flex items-center gap-1.5"><i className="inline-block h-3.5 w-3.5 rounded-full bg-navy" />{venues.length > 1 ? "KSPO DOME 공연" : "공연 있는 날"}</span>
-                {venues.length > 1 && <span className="flex items-center gap-1.5"><i className="inline-block h-3.5 w-3.5 rounded-full border-2 border-navy bg-white" />고척돔 공연</span>}
+                {venues.length > 1 && <span className="flex items-center gap-1.5"><i className="inline-block h-3.5 w-3.5 rounded-full border-2 border-navy bg-night-2" />고척돔 공연</span>}
                 <span className="flex items-center gap-1.5"><i className="inline-block h-3.5 w-3.5 rounded-full bg-amber ring-2 ring-navy" />지금 보는 공연</span>
               </p>
 

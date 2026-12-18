@@ -19,10 +19,15 @@ function HeroArt() {
   return (
     <div className="relative h-44 sm:order-last sm:h-full sm:min-h-[320px]">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/img/hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[75%_55%]" />
-      <div className="absolute inset-0 bg-gradient-to-t from-deep via-deep/10 to-transparent sm:bg-gradient-to-r" />
-      <Hechi pose="wave" h={84} className="absolute bottom-1 right-2 z-10 sm:hidden" />
-      <Hechi pose="wave" h={128} className="absolute bottom-3 right-4 z-10 hidden sm:block" />
+      <img src="/img/hero.webp" alt="" className="absolute inset-0 h-full w-full object-cover object-[75%_55%] [mask-image:linear-gradient(to_top,transparent,rgba(0,0,0,.75)_50%,#000)] sm:[mask-image:linear-gradient(to_right,transparent,rgba(0,0,0,.65)_50%,#000)]" />
+      {/* 해치는 그림 속 사람들 위에 얹지 않는다. 그림이 어두운 바탕으로 풀리는 자리에 세우고, 발밑에 가로등 불빛과 그림자를 깔아 같은 밤거리에 서 있게 한다 */}
+      {([[84, "bottom-1.5 left-4 sm:hidden"], [132, "bottom-5 left-0 hidden sm:block"]] as [number, string][]).map(([h, pos]) => (
+        <div key={h} className={`absolute z-10 ${pos}`}>
+          <span className="absolute -bottom-2 left-1/2 h-6 w-[150%] -translate-x-1/2 rounded-[50%] bg-lamp/20 blur-lg" />
+          <span className="absolute -bottom-0.5 left-1/2 h-2.5 w-[72%] -translate-x-1/2 rounded-[50%] bg-black/70 blur-[3px]" />
+          <Hechi pose="wave" h={h} className="relative" />
+        </div>
+      ))}
     </div>
   );
 }
@@ -216,7 +221,7 @@ export default function ForecastView({ events, forecasts, validation, audience, 
         </div>
         {m !== "naive" && (
           <div className="mt-3 grid gap-2 rounded-2xl bg-night-3 p-4 text-[13px] text-ink-2 sm:grid-cols-2">
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><b className="text-ink">지도</b><span className="flex items-center gap-1.5"><i className="num inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-ink text-[10px] font-bold not-italic text-white">1</i>번호를 누르면 이름·건수</span><span className="flex items-center gap-1.5"><svg width="28" height="10" aria-hidden><line x1="0" y1="5" x2="19" y2="5" stroke="#e03131" strokeWidth="2.5" strokeDasharray="5 3" /><path d="M18 0.5l9 4.5-9 4.5z" fill="#e03131" /></svg>{rt ? "걸어서 가는 방향" : "관객이 향하는 방향"}</span>{rt && <span className="flex items-center gap-1.5"><svg width="30" height="10" aria-hidden><line x1="1" y1="5" x2="29" y2="5" stroke={LINE_COLOR[rt.branches[0]?.line ?? 5]} strokeWidth="6" strokeLinecap="round" /></svg>지하철(굵을수록 많이 지나감)</span>}{buses.length > 0 && <span className="flex items-center gap-1.5"><svg width="26" height="10" aria-hidden><line x1="1" y1="5" x2="25" y2="5" stroke="#2f9e6b" strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" /></svg>공연장 앞에서 타는 시내버스</span>}{STEPS.map(([, c, l]) => <span key={l} className="flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-[3px]" style={{ background: c }} />{l}</span>)}</p>
+            <p className="map-key flex flex-wrap items-center gap-x-3 gap-y-1"><b className="text-ink">지도</b><span className="flex items-center gap-1.5"><i className="num inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-ink text-[10px] font-bold not-italic text-white">1</i>번호를 누르면 이름·건수</span><span className="flex items-center gap-1.5"><svg width="28" height="10" aria-hidden><line x1="0" y1="5" x2="19" y2="5" stroke="#e03131" strokeWidth="2.5" strokeDasharray="5 3" /><path d="M18 0.5l9 4.5-9 4.5z" fill="#e03131" /></svg>{rt ? "걸어서 가는 방향" : "관객이 향하는 방향"}</span>{rt && <span className="flex items-center gap-1.5"><svg width="30" height="10" aria-hidden><line x1="1" y1="5" x2="29" y2="5" stroke={LINE_COLOR[rt.branches[0]?.line ?? 5]} strokeWidth="6" strokeLinecap="round" /></svg>지하철(굵을수록 많이 지나감)</span>}{buses.length > 0 && <span className="flex items-center gap-1.5"><svg width="26" height="10" aria-hidden><line x1="1" y1="5" x2="25" y2="5" stroke="#2f9e6b" strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" /></svg>공연장 앞에서 타는 시내버스</span>}{STEPS.map(([, c, l]) => <span key={l} className="flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-[3px]" style={{ background: c }} />{l}</span>)}</p>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><b className="text-ink">막대</b><span className="flex items-center gap-1.5"><i className="inline-block h-3 w-5 rounded-full bg-[#c4cad3]" />평소(공연 없는 날)</span><span className="flex items-center gap-1.5"><i className="inline-block h-3 w-5 rounded-full bg-amber" />공연일에 늘어나는 만큼</span></p>
           </div>
         )}
@@ -225,11 +230,11 @@ export default function ForecastView({ events, forecasts, validation, audience, 
           <div className="mt-1 rounded-2xl bg-night-3 p-4">
             <p className="text-[13px] font-bold text-ink">공연장 앞에서 타는 버스 <span className="font-medium text-ink-3">· {bus.stop} 정류장(공연장에서 걸어서 {bus.walkMin}분)</span></p>
             <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="버스 노선">
-              {buses.map((b) => <button key={b.no} type="button" aria-pressed={b.no === bus.no} onClick={() => setBusPick(b.no)} className="num min-h-[40px] rounded-full bg-white px-3.5 text-[14px] font-extrabold text-ink aria-pressed:bg-[#2f9e6b] aria-pressed:text-white">{b.no}</button>)}
+              {buses.map((b) => <button key={b.no} type="button" aria-pressed={b.no === bus.no} onClick={() => setBusPick(b.no)} className="num min-h-[40px] rounded-full bg-night-2 px-3.5 text-[14px] font-extrabold text-ink aria-pressed:bg-[#2f9e6b] aria-pressed:text-white">{b.no}</button>)}
             </div>
             <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
               {bus.dongs.map((d) => (
-                <li key={d.dong} className="flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 text-[14px]">
+                <li key={d.dong} className="flex items-center justify-between gap-2 rounded-xl bg-night-2 px-3.5 py-2.5 text-[14px]">
                   <span><b>{d.name}</b><span className="num ml-1.5 text-[13px] text-ink-2">{d.stops}정거장</span></span>
                   <span className="num text-[13px] font-bold text-navy">예상 이동 +{n(d.value)}건</span>
                 </li>

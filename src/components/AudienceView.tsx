@@ -397,7 +397,7 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
                       {!sel.visitedAt && (
                         <div className="mt-3 grid gap-2 sm:grid-cols-2">
                           <Link href={`/visit?s=${r.shop.id}&e=${ev.id}`} className="btn btn-primary">QR 찍은 화면 보기</Link>
-                          <button type="button" className="btn btn-ghost bg-white" onClick={() => actions.cancel(sel.id)}>취소</button>
+                          <button type="button" className="btn btn-ghost bg-night-2" onClick={() => actions.cancel(sel.id)}>취소</button>
                         </div>
                       )}
                     </div>

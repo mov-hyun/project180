@@ -20,14 +20,20 @@ function linePath(net: RailNet, line: string, a: string, b: string): string[] | 
   return out;
 }
 
-/** 막차 계산이 만든 경로 글("5호선 → 군자 환승 → 7호선" 등)을 역 순서로 푼다 */
+/** 막차 계산이 만든 경로 글("5호선 → 군자 환승 → 7호선", "1호선 → 노량진 환승 → 9호선 → 고속터미널 환승 → 3호선" 등)을 역 순서로 푼다 */
 export function routeLegs(net: RailNet, from: string, to: string, route: string): Leg[] | null {
-  const direct = route.match(/^(\d)호선 직통$/);
-  const xfer = route.match(/^(\d)호선 → (.+) 환승 → (\d)호선$/);
-  const same = route.match(/^(\d)호선 → (.+)에서 뒤 열차로 갈아타기$/);
-  const parts: [string, string, string][] = direct ? [[direct[1], from, to]] : xfer ? [[xfer[1], from, xfer[2]], [xfer[3], xfer[2], to]] : same ? [[same[1], from, same[2]], [same[1], same[2], to]] : [];
-  if (parts.length === 0) return null;
+  const tok = route.split(" → ");
+  const parts: [string, string, string][] = [];
+  let line = tok[0].match(/^(\d)호선( 직통)?$/)?.[1], at = from;
+  if (!line) return null;
+  for (let i = 1; i < tok.length; i++) {
+    const same = tok[i].match(/^(.+)에서 뒤 열차로 갈아타기$/), x = tok[i].match(/^(.+) 환승$/), next = tok[i + 1]?.match(/^(\d)호선$/)?.[1];
+    if (same) { parts.push([line, at, same[1]]); at = same[1]; }
+    else if (x && next) { parts.push([line, at, x[1]]); at = x[1]; line = next; i++; }
+    else return null;
+  }
+  parts.push([line, at, to]);
   const legs: Leg[] = [];
-  for (const [line, a, b] of parts) { const stops = linePath(net, line, a, b); if (!stops) return null; legs.push({ line, stops }); }
+  for (const [l, a, b] of parts) { const stops = linePath(net, l, a, b); if (!stops) return null; legs.push({ line: l, stops }); }
   return legs;
 }

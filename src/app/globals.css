@@ -34,7 +34,7 @@ html { background: var(--color-night); color-scheme: light; }
 body { background: var(--color-night); color: var(--color-ink); font-family: var(--font-sans); font-size: 15px; line-height: 1.6; letter-spacing: -0.01em; -webkit-font-smoothing: antialiased; word-break: keep-all; }
 * { -webkit-tap-highlight-color: transparent; }
 /* 카드는 떠 있지 않다: 얇은 테두리만 */
-.card { background: #fff; border-radius: 16px; box-shadow: 0 0 0 1px rgba(2,32,71,.09); }
+.card { background: var(--color-night-2); border-radius: 16px; box-shadow: 0 0 0 1px rgba(2,32,71,.09); }
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; padding: 0 20px; border-radius: 14px; font-weight: 700; font-size: 15px; letter-spacing: -0.01em; transition: transform .12s ease, background .12s ease; }
 .btn:active { transform: scale(.98); }
 .btn-primary { background: var(--color-navy); color: #fff; }
@@ -47,7 +47,7 @@ body { background: var(--color-night); color: var(--color-ink); font-family: var
 /* 파란 면 위 강조: 노란 바탕 + 진한 글자 (노랑 글자는 대비가 낮아 쓰지 않는다) */
 .lampmark { color: var(--color-lamp); }
 .field { width: 100%; min-height: 50px; border-radius: 14px; border: 0; background: var(--color-night-3); color: var(--color-ink); padding: 0 16px; font-size: 16px; font-weight: 600; box-shadow: inset 0 0 0 1.5px transparent; transition: box-shadow .12s ease, background .12s ease; }
-.field:focus { outline: none; background: #fff; box-shadow: inset 0 0 0 2px var(--color-navy); }
+.field:focus { outline: none; background: var(--color-night-2); box-shadow: inset 0 0 0 2px var(--color-navy); }
 .chip { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border-radius: 12px; border: 0; background: var(--color-night-3); font-weight: 600; font-size: 14px; color: var(--color-ink-2); transition: background .12s ease, color .12s ease; }
 .chip[aria-pressed="true"], .chip[aria-selected="true"] { background: var(--color-ink); color: #fff; font-weight: 700; }
 .label { font-size: 13px; color: var(--color-ink-2); font-weight: 600; }
@@ -56,7 +56,7 @@ body { background: var(--color-night); color: var(--color-ink); font-family: var
 @media (min-width: 640px) { .h1 { font-size: 32px; } }
 /* 지도 위 동네 표시: 번호 동그라미만 두고, 올리거나 누르면 이름과 건수가 뜬다 */
 .dong-label { position: relative; display: block; padding: 0; border: 0; background: none; cursor: pointer; font-weight: 800; font-size: 13px; color: var(--color-ink); white-space: nowrap; }
-.dong-label span { position: absolute; top: 50%; left: 100%; transform: translateY(-50%); margin-left: 6px; display: none; align-items: center; padding: 5px 11px; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(2,32,71,.28); }
+.dong-label span { position: absolute; top: 50%; left: 100%; transform: translateY(-50%); margin-left: 6px; display: none; align-items: center; padding: 5px 11px; border-radius: 999px; background: var(--color-night-2); box-shadow: 0 2px 10px rgba(2,32,71,.28); }
 .dong-label.left span { left: auto; right: 100%; margin: 0 6px 0 0; }
 .dong-label:hover span, .dong-label:focus-visible span, .dong-label.open span { display: flex; }
 .maplibregl-marker:has(.dong-label:hover), .maplibregl-marker:has(.dong-label.open) { z-index: 6; }
@@ -100,3 +100,101 @@ body { background: var(--color-night); color: var(--color-ink); font-family: var
 
 .xfer-dot { width: 26px; height: 26px; filter: drop-shadow(0 1px 3px rgba(2,32,71,.35)); pointer-events: none; }
 .xfer-dot svg { display: block; }
+
+/* ───────── 야경 테마: 버튼으로 켠다(html[data-theme="night"]). 인쇄할 때는 항상 밝은 테마 ───────── */
+.night-only { display: none; }
+@media screen {
+  html[data-theme="night"] {
+    color-scheme: dark;
+    --color-night: #070a16;   /* 밤하늘 */
+    --color-night-2: #0f1529; /* 카드 */
+    --color-night-3: #1a2140; /* 채운 면 */
+    --color-line: #262f52;
+    --color-ink: #f2f4fb;
+    --color-ink-2: #b7bfd6;
+    --color-ink-3: #8690ad;
+    --color-navy-2: #4a84ff;
+    --color-deep: #161c45;    /* 밤 장면 카드: 바탕보다 한 톤 밝은 남색 */
+    --color-amber: #4f8cff;
+    --color-amber-2: #4f8cff;
+    --color-mid: #3f66c4;
+    --color-low: #243a78;
+    --color-tint: #15224b;
+    --color-pink-tint: #3a1630;
+    --color-mint-tint: #0e2f2c;
+    background: var(--color-night);
+  }
+  html[data-theme="night"] body {
+    background:
+      radial-gradient(900px 480px at 88% -8%, rgba(72, 92, 220, .30), transparent 70%),
+      radial-gradient(700px 380px at 6% -6%, rgba(214, 51, 122, .13), transparent 70%),
+      var(--color-night);
+    background-repeat: no-repeat;
+  }
+  html[data-theme="night"] .night-only { display: block; }
+  html[data-theme="night"] .day-only { display: none; }
+  html[data-theme="night"] .card { box-shadow: 0 0 0 1px rgba(255, 255, 255, .08); }
+  /* 어두운 바탕 위 글자색: 버튼 면(흰 글자)에 쓰는 색은 그대로 두고 글자만 밝힌다 */
+  html[data-theme="night"] .text-navy, html[data-theme="night"] .aria-pressed\:text-navy[aria-pressed="true"], html[data-theme="night"] .dong-label i, html[data-theme="night"] .tower-tag b { color: #8ab4ff; }
+  html[data-theme="night"] .hl { color: var(--color-lamp); }
+  html[data-theme="night"] .text-mint { color: #4fd8c4; }
+  html[data-theme="night"] .text-pink-2 { color: #ff8fc2; }
+  html[data-theme="night"] .text-warn { color: #ff8a8a; }
+  html[data-theme="night"] .text-ok { color: #4ade9a; }
+  html[data-theme="night"] .text-\[\#1b4fc4\] { color: #8ab4ff; }
+  html[data-theme="night"] .bg-\[\#fdecec\] { background-color: #3b1719; }
+  html[data-theme="night"] .bg-\[\#e6f6ee\] { background-color: #0f2f22; }
+  html[data-theme="night"] .bg-\[\#c4cad3\], html[data-theme="night"] .bg-\[\#c5cedb\] { background-color: #3a4466; }
+  /* 고른 것 = 불 켜진 것: 노란 불빛 면에 진한 글자 */
+  html[data-theme="night"] .chip[aria-pressed="true"], html[data-theme="night"] .chip[aria-selected="true"], html[data-theme="night"] .bg-ink, html[data-theme="night"] .dong-label b { background: var(--color-lamp); color: #191f28; }
+  html[data-theme="night"] .dong-label b { border-color: #0f1529; }
+  html[data-theme="night"] .dong-label span, html[data-theme="night"] .tower-tag { box-shadow: 0 0 0 1px rgba(255, 255, 255, .14), 0 2px 10px rgba(0, 0, 0, .5); }
+  html[data-theme="night"] .tower-tag { background: rgba(15, 21, 41, .94); }
+  html[data-theme="night"] .st-label { text-shadow: 0 0 2px #070a16, 0 0 2px #070a16, 0 0 3px #070a16, 0 0 4px #070a16; }
+  /* 지도: 밝기만 뒤집고 색상은 그대로(노선 색·붉은 화살표가 같은 색으로 남는다). 범례 표시도 같은 식으로 맞춘다 */
+  html[data-theme="night"] .maplibregl-canvas, html[data-theme="night"] .map-key svg, html[data-theme="night"] .map-key i[style] { filter: invert(1) hue-rotate(180deg) saturate(1.15); }
+  html[data-theme="night"] .maplibregl-ctrl-group { background: #0f1529; }
+  html[data-theme="night"] .maplibregl-ctrl-group button + button { border-top-color: #262f52; }
+  html[data-theme="night"] .maplibregl-ctrl-icon { filter: invert(1); }
+  html[data-theme="night"] .maplibregl-ctrl-attrib { background: rgba(15, 21, 41, .7); color: #8690ad; }
+  html[data-theme="night"] .maplibregl-ctrl-attrib a { color: #b7bfd6; }
+  /* 남색 아이콘은 밤 바탕에서 묻힌다: 불이 켜진 것처럼 밝힌다(해치 공식 그림에는 손대지 않는다) */
+  html[data-theme="night"] img[src^="/icons/"] { filter: brightness(2.1) saturate(.9); }
+  html[data-theme="night"] .bg-white img[src^="/icons/"], html[data-theme="night"] .bg-lamp img[src^="/icons/"] { filter: none; }
+  /* 그래프: 속성으로 박아 둔 밝은 테마 색을 밤 색으로 */
+  html[data-theme="night"] [fill="#191f28"] { fill: #f2f4fb; }
+  html[data-theme="night"] [stroke="#191f28"] { stroke: #f2f4fb; }
+  html[data-theme="night"] [fill="#6b7684"], html[data-theme="night"] [fill="#5b6675"] { fill: #8690ad; }
+  html[data-theme="night"] [stroke="#6b7684"] { stroke: #8690ad; }
+  html[data-theme="night"] [stroke="#e5e8eb"], html[data-theme="night"] [stroke="#d5dbe3"], html[data-theme="night"] [stroke="#e8ecf1"] { stroke: #262f52; }
+  html[data-theme="night"] [fill="#e5e8eb"], html[data-theme="night"] [fill="#d5dbe3"], html[data-theme="night"] [fill="#e8ecf1"] { fill: #262f52; }
+  html[data-theme="night"] [stroke="#b9c2cf"], html[data-theme="night"] [stroke="#9aa4b2"], html[data-theme="night"] [stroke="#aab4c2"], html[data-theme="night"] [stroke="#a3adba"] { stroke: #56628a; }
+  html[data-theme="night"] [fill="#c4cad3"], html[data-theme="night"] [fill="#c9d8f8"], html[data-theme="night"] [fill="#a3adba"] { fill: #3a4466; }
+  html[data-theme="night"] [fill="#e9f1fe"] { fill: #2b3d80; }
+  html[data-theme="night"] [fill="#1b4fc4"] { fill: #8ab4ff; }
+  html[data-theme="night"] [fill="#2468f2"] { fill: #4f8cff; }
+  html[data-theme="night"] [stroke="#2468f2"] { stroke: #4f8cff; }
+  html[data-theme="night"] .time-slider::-webkit-slider-thumb { border-color: #0f1529; }
+  /* ── 다듬기: 면에 깊이, 불빛에 번짐 ── */
+  html[data-theme="night"] { --color-deep: #151a45; scrollbar-color: #2a3358 transparent; }
+  html[data-theme="night"] ::selection { background: rgba(255, 210, 63, .35); }
+  html[data-theme="night"] .card { background: linear-gradient(180deg, #131a36 0%, #0d1226 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .07), 0 0 0 1px rgba(255, 255, 255, .06), 0 18px 40px -26px rgba(0, 0, 0, .9); }
+  html[data-theme="night"] .bg-deep { background-image: linear-gradient(135deg, #1b2360 0%, #151a45 52%, #241a58 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 0 1px rgba(255, 255, 255, .05), 0 28px 60px -34px rgba(80, 110, 255, .65); }
+  html[data-theme="night"] .text-lamp, html[data-theme="night"] .hl, html[data-theme="night"] .lampmark { text-shadow: 0 0 16px rgba(255, 210, 63, .42); }
+  html[data-theme="night"] .chip[aria-pressed="true"], html[data-theme="night"] .chip[aria-selected="true"], html[data-theme="night"] button.bg-lamp { box-shadow: 0 0 0 1px rgba(255, 210, 63, .55), 0 8px 22px -8px rgba(255, 210, 63, .6); }
+  html[data-theme="night"] .btn-primary, html[data-theme="night"] .btn-accent, html[data-theme="night"] a.bg-navy, html[data-theme="night"] button.bg-navy { background-image: linear-gradient(135deg, #2f6ff5 0%, #5a5cf0 100%); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .18), 0 10px 26px -12px rgba(70, 110, 255, .9); }
+  html[data-theme="night"] .bg-amber { background-image: linear-gradient(90deg, #3f7cff, #7fb0ff); box-shadow: 0 0 12px rgba(79, 140, 255, .4); }
+  html[data-theme="night"] .led-logo { filter: drop-shadow(0 0 2.5px rgba(255, 210, 63, .6)); }
+  html[data-theme="night"] .led-logo circle { animation: led-wave 4.6s linear infinite; }
+  html[data-theme="night"] .tw { animation: twinkle 5s ease-in-out infinite; }
+  html[data-theme="night"] .star { animation: star 3.6s ease-in-out infinite; }
+  html[data-theme="night"] .beacon { animation: beacon 2.4s linear infinite; }
+  html[data-theme="night"] .pulse { animation: glow-pulse 3.2s ease-in-out infinite; }
+}
+/* 야경 불빛: 전광판 글자는 왼쪽에서 오른쪽으로 한 번씩 깜빡이고, 창문·별·항공등은 제각각 깜빡인다 */
+@keyframes led-wave { 0%, 14%, 100% { opacity: 1; } 5% { opacity: .22; } 9% { opacity: .8; } }
+@keyframes twinkle { 0%, 38%, 62%, 100% { opacity: .85; } 46%, 54% { opacity: .08; } }
+@keyframes star { 0%, 100% { opacity: .18; } 50% { opacity: .85; } }
+@keyframes beacon { 0%, 68%, 100% { opacity: .12; } 76%, 90% { opacity: 1; } }
+@keyframes glow-pulse { 0%, 100% { opacity: .12; } 50% { opacity: .3; } }
+@media (prefers-reduced-motion: reduce) { html[data-theme="night"] .led-logo circle, html[data-theme="night"] .tw, html[data-theme="night"] .star, html[data-theme="night"] .beacon, html[data-theme="night"] .pulse { animation: none; } }

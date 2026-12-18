@@ -32,6 +32,7 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
   const markers = useRef<Marker[]>([]);
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
+  const [busOff, setBusOff] = useState(false);
 
   useEffect(() => {
     if (!el.current) return;
@@ -337,6 +338,8 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
   useEffect(() => {
     const m = map.current;
     if (!m || !ready || !m.getLayer("bus-sel")) return;
+    for (const id of ["bus-line", "bus-sel", "bus-sel-case"]) m.setLayoutProperty(id, "visibility", busOff ? "none" : "visible");
+    if (busOff) return;
     const sel = rail?.bus?.find((b) => b.no === rail.busSel);
     m.setFilter("bus-sel", ["==", ["get", "no"], sel?.no ?? ""]);
     m.setFilter("bus-sel-case", ["==", ["get", "no"], sel?.no ?? ""]);
@@ -347,7 +350,7 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
     const mk = new maplibregl.Marker({ element: d }).setLngLat([at[1], at[0]]).addTo(m);
     return () => { mk.remove(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, rail?.key, rail?.busSel]);
+  }, [ready, rail?.key, rail?.busSel, busOff]);
 
   // 점선을 흘려보낸다(움직임 줄이기 설정이면 멈춘 점선)
   useEffect(() => {
@@ -368,12 +371,17 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
     <div className={`relative overflow-hidden rounded-[22px] bg-night-3 ${towerOn ? "tower-on" : ""} ${className}`}>
       <div ref={el} className="h-full w-full" />
       {failed && <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-[14px] text-ink-2">지도를 불러오지 못했습니다. 아래 목록으로 확인해 주세요.</p>}
-      <p className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-bold text-navy shadow"><i className="inline-block h-3 w-3 rounded-full border-2 border-white bg-navy shadow" />{venue.name}</p>
+      <p className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-night-2/95 px-3 py-1.5 text-[12px] font-bold text-navy shadow"><i className="inline-block h-3 w-3 rounded-full border-2 border-white bg-navy shadow" />{venue.name}</p>
       {!failed && (
-        <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-xl bg-white/95 shadow">
+        <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-xl bg-night-2/95 shadow">
           <button type="button" aria-label="지도 확대" onClick={() => map.current?.zoomIn()} className="flex h-10 w-10 items-center justify-center text-[20px] font-bold leading-none text-ink hover:bg-night-3">+</button>
           <button type="button" aria-label="지도 축소" onClick={() => map.current?.zoomOut()} className="flex h-10 w-10 items-center justify-center border-t border-line text-[20px] font-bold leading-none text-ink hover:bg-night-3">−</button>
         </div>
+      )}
+      {!failed && (rail?.bus?.length ?? 0) > 0 && (
+        <button type="button" aria-pressed={!busOff} onClick={() => setBusOff((v) => !v)} className="absolute bottom-3 left-3 flex min-h-9 items-center gap-1.5 rounded-full bg-night-2/95 px-3 text-[12px] font-bold text-ink shadow">
+          <i className={`inline-block h-2.5 w-2.5 rounded-full ${busOff ? "bg-ink-3" : "bg-[#2f9e6b]"}`} />{busOff ? "버스 노선 보기" : "버스 노선 숨기기"}
+        </button>
       )}
       <p className="pointer-events-none absolute bottom-1 right-2 text-[10px] text-ink-3">© OpenStreetMap · 행정동 경계 vuski/admdongkor</p>
     </div>

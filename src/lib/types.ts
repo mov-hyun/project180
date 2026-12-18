@@ -4,7 +4,7 @@ export type Ev = {
   endAssumed: boolean; anchorHour: number; kind: "upcoming" | "past"; sources: { label: string; url: string }[];
   /** 앵콜 포함 예상 마감(비공식 추정): 같은 가수의 과거 공연 n회 기준. endMin은 자정부터 분 */
   /** over: 지난 기록 n회 중 이번 공지(추정) 길이보다 길었던 횟수. minMin·maxMin: 가장 짧았던·길었던 기록(분) */
-  encore?: { endMin: number; n: number; actualMedianMin: number; over?: number; minMin?: number; maxMin?: number; confidence: string; sources: string[] };
+  encore?: { endMin: number; n: number; actualMedianMin: number; over?: number; minMin?: number; maxMin?: number; confidence: string; sources: string[]; /** 가수별 지난 기록만으로 낸 종료 분 */ artistEndMin?: number; /** 학습 모델이 낸 종료 분 */ modelMin?: number; by?: "model" };
 };
 export type DongScore = { dong: string; name: string; gu: string; rank: number; value: number; level: "상" | "중" | "하"; foreignShare?: number; usual?: number; share?: number };
 export type Forecast = {

@@ -147,7 +147,7 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
         <div className="mt-2 flex flex-wrap gap-1.5 rounded-2xl bg-night-3 p-2.5" role="group" aria-label={`${gu} 동네`}>
           {dongs.filter((d) => d.gu === gu).map((d) => (
             <button key={d.code} type="button" aria-pressed={d.code === dong.code} onClick={() => { actions.set({ dong: d.code, shopId: undefined, eventId: undefined }); setGuPick(undefined); setPickDong(false); resetForm(); }}
-              className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-white px-3.5 text-[14px] font-bold text-ink aria-pressed:bg-navy aria-pressed:text-white">
+              className="flex min-h-[44px] items-center gap-1.5 rounded-full bg-night-2 px-3.5 text-[14px] font-bold text-ink aria-pressed:bg-navy aria-pressed:text-white">
               <i className={`inline-block h-2 w-2 rounded-full ${d.pass ? "border border-current" : "bg-current"}`} aria-hidden />{d.name}
             </button>
           ))}

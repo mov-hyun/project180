@@ -44,6 +44,6 @@ export const getGocheokShops = (): ShopsFile | null => { try { return read<Shops
 /** 모든 공연장의 가게(방문 확인·추천처럼 가게 번호로 찾는 곳) */
 export const getAllShopItems = () => [...getShops().items, ...(getGocheokShops()?.items ?? [])];
 
-export type Tuning = { samples: number; before: number; venues: Record<string, number>; artists: number; labels: number; testDays: number; testRange: string; methods: { key: string; label: string; hits: number; flowErr: number | null }[]; rolling: { days: number; tuned: number; mean: number }; curtain?: { clocks: number; withEncore: number; time: { key: string; label: string; n: number; mae: number; hourHit: number }[]; area: { key: string; label: string; n: number; hits: number; flowErr: number }[] } };
+export type Tuning = { samples: number; before: number; venues: Record<string, number>; artists: number; labels: number; testDays: number; testRange: string; methods: { key: string; label: string; hits: number; flowErr: number | null }[]; rolling: { days: number; tuned: number; mean: number }; curtain?: { clocks: number; withEncore: number; time: { key: string; label: string; n: number; mae: number; hourHit: number }[]; area: { key: string; label: string; n: number; hits: number }[]; rail?: { n: number; years: string; l5: { up: number; med: number }; l9: { up: number; med: number }; both: number } } };
 /** 자료를 넓혀 다시 한 학습 시험 결과(예보 방식은 그대로) */
 export const getTuning = (): Tuning | null => { try { return read<Tuning>("tuning.json"); } catch { return null; } };

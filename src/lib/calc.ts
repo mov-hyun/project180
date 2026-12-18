@@ -16,6 +16,8 @@ export function endMin(ev: Ev) { return toMin(ev.start) + (ev.durationMin ?? 150
 export function encoreOdds(ev: Ev) { const e = ev.encore; return e && e.over !== undefined ? `지난 ${e.n}회 중 ${e.over}회 늦게 끝남` : e ? `비공식 추정 · ${e.n}회 기록` : ""; }
 const hm = (m: number) => `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ""}`;
 /** 지난 기록의 공연 길이 범위 */
+/** 예상 종료가 어디서 나왔는지 한 줄 */
+export function encoreBasis(ev: Ev) { const e = ev.encore; return !e ? "" : e.by === "model" ? `종료 기록 136건 학습 · 이 가수 ${e.n}회` : `비공식 추정 · ${e.n}회 기록`; }
 export function encoreRange(ev: Ev) { const e = ev.encore; return e && e.minMin !== undefined && e.maxMin !== undefined ? (e.minMin === e.maxMin ? hm(e.minMin) : `${hm(e.minMin)}~${hm(e.maxMin)}`) : ""; }
 /** 관객이 실제로 나올 것으로 보는 시각: 앵콜 포함 예상 종료가 공식(추정) 종료보다 늦으면 그 시각 */
 export function expEnd(ev: Ev) { const e = endMin(ev); return ev.encore && ev.encore.endMin > e ? ev.encore.endMin : e; }

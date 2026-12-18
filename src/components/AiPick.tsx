@@ -41,7 +41,7 @@ export default function AiPick({ eventId, home, party, cands, onShow }: { eventI
           {res.route && <p className="mb-2 rounded-2xl bg-white/10 px-3.5 py-2.5 text-[14px] font-bold leading-5">{res.route}</p>}
           <ol className="space-y-2">
             {picks.map((p, i) => { const c = by.get(p.id)!; return (
-              <li key={p.id} className="rounded-2xl bg-white p-3 text-ink">
+              <li key={p.id} className="rounded-2xl bg-night-2 p-3 text-ink">
                 <p className="flex items-center gap-2">
                   <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-navy text-[13px] font-extrabold text-white">{i + 1}</span>
                   <b className="min-w-0 flex-1 truncate text-[15px] font-extrabold">{c.name}</b>

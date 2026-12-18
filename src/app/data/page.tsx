@@ -32,7 +32,7 @@ export default function Page() {
         </ul>
       </Section>
 
-      <Section title="예보 검증 — 회차별 결과" right={<Tag>{fc.validation.label}</Tag>}>
+      <Section title="예보 검증 — 회차별 결과" sub={fc.validation.label}>
         <div className="card overflow-x-auto p-4">
           <table className="w-full text-[14px]">
             <thead><tr className="border-b border-line text-left text-[13px] text-ink-3"><th className="py-2">공연일</th><th>공연</th><th className="text-right">예보 적중</th><th className="text-right">평소 패턴</th></tr></thead>
@@ -90,8 +90,9 @@ export default function Page() {
                 <thead><tr className="border-b border-line text-left text-[13px] text-ink-3"><th className="py-2">끝나는 시각 예측</th><th className="text-right">평균 오차</th><th className="text-right">시간대 적중</th></tr></thead>
                 <tbody>{tune.curtain.time.map((m) => <tr key={m.key} className="border-b border-line/60"><td className="py-2">{m.label}</td><td className="num text-right">{m.mae.toFixed(1)}분</td><td className="num text-right">{m.hourHit}/{m.n}</td></tr>)}</tbody>
               </table>
-              <p className="mt-2 text-[13px] leading-5 text-ink-2">공연은 공지보다 30분쯤 늦게 끝납니다. 관객·사장님 화면의 &lsquo;앵콜까지(비공식 추정)&rsquo;는 가수별 지난 공연 기록으로 이 차이를 잡습니다.</p>
-              {tune.curtain.area.length === 2 && <p className="mt-1.5 text-[13px] leading-5 text-ink-2">끝나는 시각 모델을 권역 예보에 이어 붙이면 전체 규모 오차는 <b className="num">{tune.curtain.area[0].flowErr.toLocaleString()}</b>건에서 <b className="num">{tune.curtain.area[1].flowErr.toLocaleString()}</b>건으로 줄지만, 동네 적중은 <b className="num">{tune.curtain.area[0].hits.toFixed(2)}</b>곳에서 <b className="num">{tune.curtain.area[1].hits.toFixed(2)}</b>곳으로 낮아졌습니다(실제 종료 시각 기준으로 채점한 {tune.curtain.area[0].n}회). 그래서 권역 예보는 지금 방식을 유지합니다.</p>}
+              <p className="mt-2 text-[13px] leading-5 text-ink-2">공지 시각만 믿으면 평균 37분 어긋납니다. 관객·사장님 화면의 &lsquo;앵콜까지&rsquo; 시각은 학습 모델 값을 그 가수의 지난 공연 길이 범위 안으로 맞춘 것입니다.</p>
+              {tune.curtain.area.length === 2 && <p className="mt-1.5 text-[13px] leading-5 text-ink-2">어느 동네로 가는지는 지난 공연 평균이 더 잘 맞았습니다(5곳 중 <b className="num">{tune.curtain.area[0].hits.toFixed(2)}</b>곳, 학습 모델 <b className="num">{tune.curtain.area[1].hits.toFixed(2)}</b>곳 · {tune.curtain.area[0].n}회). 그래서 끝나는 시각은 학습 모델, 동네 예보는 지난 공연 평균을 씁니다.</p>}
+              {tune.curtain.rail && <p className="mt-1.5 text-[13px] leading-5 text-ink-2">지하철 승차 기록으로도 확인했습니다. 공연이 끝난 한 시간, 올림픽공원역 승차는 평소 같은 요일보다 5호선 <b className="num">{tune.curtain.rail.n}회 중 {tune.curtain.rail.l5.up}회</b>(중앙값 +{tune.curtain.rail.l5.med.toLocaleString()}명), 9호선 <b className="num">{tune.curtain.rail.l9.up}회</b>(+{tune.curtain.rail.l9.med.toLocaleString()}명) 늘었습니다. 서울 열린데이터광장 시간대별 승하차(OA-12921·OA-22441), {tune.curtain.rail.years} 공연 {tune.curtain.rail.n}회.</p>}
             </div>
           )}
           {ml.attendance && ml.attendance.length > 0 && (
