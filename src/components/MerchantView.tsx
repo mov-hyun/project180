@@ -375,7 +375,7 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
             {row.waiting && <p className="notice">{chosen?"일행 "+(chosen.people??1)+"명 한 팀이에요. 이 팀이 취소하면 선택이 0명으로 줄어요.":""} 영업을 확정하면 선택이 줄어도 안내한 마감 시각은 유지해요.</p>}
             {row.waiting && <button className="btn btn-primary mt-3 w-full" type="button" onClick={()=>actions.confirm(ev.id,shop.id)}>{untilLabel(row.extendedUntil)}까지 영업 확정하기</button>}
             {row.confirmed && row.need>0 && <p className="notice">취소로 {row.need}명이 부족해요. 안내한 마감은 유지하고 준비량을 조절하세요.</p>}
-            {row.local && !row.closed && <ShiftPlan model={saved?.model??BASE} row={row} st={st} eventId={ev.id} inflow={score ? Math.round(score.value-(score.usual??0)) : undefined}/>}
+            {row.local && !row.closed && <ShiftPlan model={saved?.model??BASE} row={row} st={st} eventId={ev.id} inflow={score ? Math.round(score.value) : undefined}/>}
             {row.local && !row.closed && <Link className="btn btn-primary mt-3 w-full" href={chosen && row.confirmed && !chosen.visitedAt ? `/visit?s=${shop.id}&e=${ev.id}` : chosen?.visitedAt ? "/report" : "/audience"} onClick={()=>actions.set({eventId:ev.id,shopId:shop.id,dong:shop.dong,guide:{eventId:ev.id,shopId:shop.id}})}>{chosen?.visitedAt?"우리 가게 실적 보기":chosen && row.confirmed?"QR 방문 확인하기":"관객 화면에서 우리 가게 보기"} →</Link>}
             {saved && <ClosingLog key={ev.id+shop.id+String(saved.closing!==undefined)} reg={saved}/>}
             {row.local && <Link className="subaction" href="/policy">선주문 수수료 계산 →</Link>}

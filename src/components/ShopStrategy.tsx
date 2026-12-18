@@ -52,6 +52,10 @@ export function ShopStrategy({model, onChange, people, onApply}:{
 
 export function ShiftPlan({row, model, st, eventId, inflow}:{row:ShopAgg;model:Assumptions;st:State;eventId:string;/** 예보된 동네 이동 증가분(건) */ inflow?:number}){
   const current = economics(afterFee(model),row.preselect);
+  // 확정 매출은 관객이 실제로 결제한 금액으로 센다(기록이 없는 인원만 예상 주문액)
+  const mine=st.sels.filter(s=>s.shopId===row.shop.id && s.eventId===eventId);
+  const paidPeople=mine.reduce((a,s)=>a+(s.amount?(s.people??1):0),0);
+  const paid=mine.reduce((a,s)=>a+(s.amount??0),0)+Math.max(0,row.preselect-paidPeople)*model.spend;
   if(!current) return null;
   const peak = [...row.slots].sort((x,y)=>y.n-x.n)[0];
   const takeout = st.sels.filter(s=>s.shopId===row.shop.id && s.eventId===eventId && s.mode==="포장").reduce((a,s)=>a+(s.people??1),0);
@@ -61,7 +65,7 @@ export function ShiftPlan({row, model, st, eventId, inflow}:{row:ShopAgg;model:A
     <h3 className="mt-1 text-xl font-extrabold">{current.net>=0 ? <>연장 비용 회수 · 남는 돈 <span className="text-mint">+{won(current.net)}</span></> : "연장 비용 회수까지 "+(current.minimum-row.preselect)+"명 더"}</h3>
     <p className="mt-2 text-[14px]">선주문 {row.preselect}명 · 연장 비용 {won(model.extra)}{current.net>=0?"과 수수료를 빼고 남는 돈":" 중 "+won(Math.max(0,current.net+model.extra))+" 회수"}</p>
     {!!inflow && inflow>0 && <p className="mt-2 rounded-xl bg-night-2 px-3 py-2 text-[14px] font-bold">예보 유입 <span className="num text-navy">+{inflow}건</span> · 현장 손님은 전부 추가 수익</p>}
-    {row.preselect>0 && <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-xl bg-night-2 p-3"><p className="label">선주문 확정 매출</p><b className="num mt-1 block text-xl font-extrabold text-navy">{won(row.preselect*model.spend)}</b></div><div className="rounded-xl bg-night-2 p-3"><p className="label">수수료 {FEE}% · 방문 확인 뒤</p><b className="num mt-1 block text-xl font-extrabold">{won(Math.round(row.preselect*model.spend*FEE/100))}</b></div></div>}
+    {row.preselect>0 && <div className="mt-3 grid grid-cols-2 gap-2"><div className="rounded-xl bg-night-2 p-3"><p className="label">선주문 확정 매출</p><b className="num mt-1 block text-xl font-extrabold text-navy">{won(paid)}</b></div><div className="rounded-xl bg-night-2 p-3"><p className="label">수수료 {FEE}% · 방문 확인 뒤</p><b className="num mt-1 block text-xl font-extrabold">{won(Math.round(paid*FEE/100))}</b></div></div>}
     <p className="mt-2 text-[13px] text-ink-2">{peak ? fmtMin(peak.t)+" 전후에 선택 "+peak.n+"명 집중 · 조리 순서를 정해 두세요." : "모집 중에는 재료 준비를 나눠서 해 보세요."}</p>
     {!!row.takeoutQty && <p className="mt-1 text-[13px]">이 기기 포장 의향 {takeout}명 / 준비 {row.takeoutQty}개</p>}
     {current.net>=0 && current.oneLess<0 && <p className="mt-2 text-sm text-pink-2">1명 덜 오면 {won(current.oneLess)} · 포장 재료부터 나눠 준비하세요.</p>}

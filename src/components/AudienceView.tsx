@@ -417,7 +417,7 @@ export default function AudienceView({ events, venues, crowd, posters = {}, eats
                       {!sel.visitedAt && (
                         <div className="mt-3 grid gap-2 sm:grid-cols-2">
                           {r.confirmed ? <Link href={`/visit?s=${r.shop.id}&e=${ev.id}`} className="btn btn-primary">QR 찍은 화면 보기</Link> : r.waiting && <Link className="subaction" href="/merchant#done">사장님 최종 확인 →</Link>}
-                          <button type="button" className="btn btn-ghost bg-night-2" onClick={() => actions.cancel(sel.id)}>취소</button>
+                          {sel.leftAt ? <span className="flex items-center justify-center rounded-2xl bg-night-2 px-3 text-[13px] font-bold text-ink-2">조리 시작 · 취소 마감</span> : <button type="button" className="btn btn-ghost bg-night-2" onClick={() => actions.cancel(sel.id)}>취소</button>}
                         </div>
                       )}
                     </div>
