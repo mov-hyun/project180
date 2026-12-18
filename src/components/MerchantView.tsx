@@ -176,10 +176,10 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
         </div>
         <p className="mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-ink-3"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-ink-3" aria-hidden />관객이 향하는 동네</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-ink-3" aria-hidden />지나가는 길목</span><span className="text-ink-2">{dong.name}: {dong.pass ? "관객이 지나가는 밤" : "공연 있는 밤"} {dong.nights}일</span></p>
       </div>}
-      <details className="fold mt-3" key={ev.id}><summary>{ev.artist} · {ev.date.slice(5).replace("-","/")} {ev.start} · 공연 변경</summary>
+      <div className="mt-3">
         <PosterStrip className="" posters={posters} events={nights.map((x) => x.ev)} current={ev} now={now} onPick={(id) => { actions.set({ eventId: id }); resetForm(); }}
           size={Object.fromEntries(nights.map((x) => [x.ev.id, sizeOf(x)]))} hint={`${dong.name}${dong.pass ? "을 관객이 지나가는" : "으로 관객이 향하는"} 밤 ${nights.length}번 · +건수는 ${dong.name} 예상 이동`} />
-      </details>
+      </div>
       {isPilot && shop && (
         <label className="mt-3 block">
           <span className="label">우리 가게 <span className="font-medium text-ink-3">· 시연용 가상 상점</span></span>
