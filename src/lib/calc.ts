@@ -43,6 +43,18 @@ export function planFor(ev: Ev, shop: Shop, home: Home, stations: Station[], clo
   }
   return best;
 }
+/** 귀갓길 길목 가게: 퇴장 → 지하철로 길목 역 → 가게 → (머무름) → 길목 역에서 집 방향 막차 10분 전 승강장 */
+export function planMid(ev: Ev, shop: Shop, home: Home, closeAt: string, rules = { exitBufferMin: 15, safetyMarginMin: 10 }): StayPlan | null {
+  const v = shop.via;
+  const m = v && home.mid?.[v.station];
+  if (!v || !m) return null;
+  const last = toMin(m[{ weekday: 0, saturday: 1, holiday: 2 }[dowKey(ev)]] as string);
+  const arrive = endMin(ev) + rules.exitBufferMin + v.travelMin;
+  const leaveBy = last - rules.safetyMarginMin - shop.walkMinToStation;
+  const close = toMin(closeAt);
+  return { station: { id: `mid:${v.station}`, name: v.station, lines: [], lat: v.lat, lng: v.lng }, lastDeparture: last, route: m[4], exact: false, rideMin: m[3],
+    arriveShop: arrive, leaveBy, leaveShop: Math.min(leaveBy, close), closeMin: close, stayMin: Math.min(leaveBy, close) - arrive, walkToStation: shop.walkMinToStation };
+}
 /** 공연 후 골목에서 쓸 수 있는 전체 시간(퇴장 완료 ~ 가장 늦은 탑승역 막차 10분 전) */
 export function budgetMin(ev: Ev, home: Home, rules = { exitBufferMin: 15, safetyMarginMin: 10 }) {
   const dk = dowKey(ev);

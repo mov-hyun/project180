@@ -100,6 +100,9 @@ SYS_PROFILE = """너는 한국 대중음악 공연 관객을 분석하는 리서
 "companion":"동반 형태 한 구절","tasteKeywords":["소비 취향 키워드 3~5개, 각 8자 이내"],
 "rationale":"근거 2문장. 팬덤 구성·활동 지역·공연 성격 등. 추론임을 밝힐 것","confidence":"높음|보통|낮음"}"""
 
+SYS_SPORT = SYS_PROFILE.replace("한국 대중음악 공연 관객을 분석하는 리서처다. 주어진 공연 정보(아티스트, 장르, 공연장, 요일, 시작 시각)만으로",
+                                "한국 프로스포츠 관중을 분석하는 리서처다. 주어진 경기 정보(홈팀, 종목, 경기장, 요일, 시작 시각)만으로")
+
 SYS_PREP = """너는 방이동 먹자골목에서 20년 장사한 선배 사장님이다. 후배 식당 사장님에게 공연 날 밤 장사 준비를 한마디씩 일러 준다.
 규칙:
 - 누구나 한 번에 알아듣는 쉬운 입말. 모두 '~하세요' 또는 '~두세요'로 끝낸다. 한 문장에 행동 하나.
@@ -137,6 +140,10 @@ def build():
         (venue, artist, kind), evs = item
         runs = ", ".join(f"{e['date'][5:]}({e['weekday']}) {e['start']}" for e in evs)
         user = f"아티스트: {artist}\n공연명: {evs[0]['title']}\n장르: {evs[0]['genre']}\n공연장: {venue} (서울)\n회차: {runs}"
+        if evs[0].get("type") == "baseball":   # 경기일은 회차가 많아 앞의 5경기만 보여 준다
+            runs = ", ".join(f"{e['date'][5:]}({e['weekday']}) {e['start']}" for e in evs[:5])
+            user = f"홈팀: {artist}\n종목: 프로야구(KBO) 정규시즌 홈경기\n경기장: {venue} (서울)\n경기 예: {runs}"
+            return (venue, artist, kind), llm(env, SYS_SPORT, user, "profile") or fallback_profile()
         p = llm(env, SYS_PROFILE, user, "profile") or fallback_profile()
         return (venue, artist, kind), p
 

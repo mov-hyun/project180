@@ -11,6 +11,8 @@ from common import CACHE, now_iso, read_json, write_json
 
 DOWS = {1: "weekday", 2: "saturday", 3: "holiday"}
 XFER_OTHER, XFER_SAME, TOL = 5, 3, 1.6
+# 귀갓길 길목 역(midway.py와 같은 목록)
+MID = ["석촌", "천호", "군자", "종합운동장", "왕십리", "신논현", "고속터미널", "가락시장", "삼성", "강남", "강동", "아차산", "선정릉", "동대문역사문화공원", "답십리", "오금"]
 ALIAS = {"총신대입구": "이수", "서울": "서울역"}
 
 
@@ -34,7 +36,8 @@ def fmt(t: float) -> str:
     return f"{t // 60:02d}:{t % 60:02d}"
 
 
-def build(graph_only=False):
+def build(graph_only=False, boarding=None, mid=None, out="transit.json", prefer_short=False):
+    """boarding·mid·out 을 주면 다른 공연장(고척스카이돔)용 막차 자료를 같은 방식으로 만든다."""
     rows = json.loads((CACHE / "trains.json").read_text(encoding="utf-8"))
     fetched = rows["fetchedAt"]
     rows = rows["rows"]
@@ -115,6 +118,11 @@ def build(graph_only=False):
                         heapq.heappush(pq, (c + w, v))
             dist[(key, s)] = best
 
+    svcs = defaultdict(list)   # (line,dir,dow) -> [(origin, dest, [(t, station)])]
+    for (ln, d, dow, kind, o, de), lst in groups.items():
+        if kind == "L":
+            svcs[(ln, d, dow)].append((o, de, lst))
+
     def dd(ln, d, a, b):
         return dist.get(((ln, d), a), {}).get(b)
 
@@ -122,14 +130,40 @@ def build(graph_only=False):
         x, y, z = dd(ln, d, a, mid), dd(ln, d, mid, b), dd(ln, d, a, b)
         return x is not None and y is not None and z is not None and abs(x + y - z) <= TOL and x <= z + TOL
 
+    memo = {}
+
     def direct(B, H, ln, dow):
         """(출발 가능 최종 시각, 소요분, 확정 여부) 또는 None"""
+        k = (B, H, ln, dow)
+        if k not in memo:
+            memo[k] = direct0(B, H, ln, dow)
+        return memo[k]
+
+    def direct0(B, H, ln, dow):
         best = None
+        rides = [r for r in (dd(ln, 1, B, H), dd(ln, 2, B, H)) if r is not None and r > 0]
         for d in (1, 2):
             ride = dd(ln, d, B, H)
             if ride is None or ride <= 0:
                 continue
+            if prefer_short and ride > min(rides) + 6:   # 순환선을 멀리 도는 방향은 쓰지 않는다
+                continue
             lt = last[(ln, d, dow)]
+            if prefer_short:
+                # 막차 계열(출발·종착별)마다: B를 지나 H까지 가는 열차면, 아는 역의 시각에서 B 통과 시각을 거꾸로 셈한다
+                for (o, de, lst) in svcs[(ln, d, dow)]:
+                    if not (B == o or on_path(ln, d, o, B, de)) or not (H == de or on_path(ln, d, B, H, de)):
+                        continue
+                    hit = next(((tl, x) for tl, x in lst if x == B), None)
+                    if hit:
+                        cand = (hit[0], ride, True)
+                    else:
+                        tl, x = lst[0]
+                        fwd, back = dd(ln, d, B, x), dd(ln, d, x, B)
+                        if fwd is None and back is None:
+                            continue
+                        cand = (tl - fwd if fwd is not None else tl + back, ride, False)
+                    best = max(best, cand) if best else cand
             if B in lt:
                 t, o, de = lt[B]
                 if de == H or on_path(ln, d, B, H, de):
@@ -142,13 +176,13 @@ def build(graph_only=False):
                     best = max(best, cand) if best else cand
         return best
 
-    shops = read_json("shops.json")
-    boarding = shops["pilotArea"]["stations"]
+    if boarding is None:
+        boarding = read_json("shops.json")["pilotArea"]["stations"]
     homes_out = []
     all_st = sorted(lines_of)
-    for H in all_st:
+    def options(H, blist):
         opts = []
-        for b in boarding:
+        for b in blist:
             B = b["name"]
             if B == H:
                 continue
@@ -187,9 +221,32 @@ def build(graph_only=False):
             if len(per_dow) == 3 and meta:
                 opts.append({"boarding": b["id"], "lastDeparture": per_dow, "rideMin": round(meta[2]),
                              "route": meta[3], "transfers": meta[4], "exact": bool(meta[6])})
-        if opts:
-            homes_out.append({"station": H, "lines": sorted(lines_of[H]), "options": opts})
-    write_json("transit.json", {
+        return opts
+
+    # 귀갓길 길목 역: 공연장 → 길목 역 → 집. 길목 역을 거쳐도 6분 넘게 돌지 않는 경우만 '가는 길'로 본다
+    mids = [{"id": f"mid:{m}", "name": m} for m in (mid or MID) if m in lines_of]
+    to_mid = {m["name"]: options(m["name"], boarding) for m in mids}
+    for H in all_st:
+        opts = options(H, boarding)
+        if not opts:
+            continue
+        item = {"station": H, "lines": sorted(lines_of[H]), "options": opts}
+        direct_ride = min(o["rideMin"] for o in opts)
+        mid = {}
+        for m in mids:
+            if m["name"] == H or not to_mid[m["name"]]:
+                continue
+            first = min(o["rideMin"] for o in to_mid[m["name"]])
+            if first >= direct_ride + 6:
+                continue
+            mo = options(H, [m])
+            if mo and first + mo[0]["rideMin"] <= direct_ride + 6:
+                o = mo[0]
+                mid[m["name"]] = [o["lastDeparture"]["weekday"], o["lastDeparture"]["saturday"], o["lastDeparture"]["holiday"], o["rideMin"], o["route"]]
+        if mid:
+            item["mid"] = mid
+        homes_out.append(item)
+    write_json(out, {
         "generatedAt": now_iso(), "boardingStations": boarding, "homes": homes_out,
         "rules": {"exitBufferMin": 15, "safetyMarginMin": 10, "transferOtherMin": XFER_OTHER, "transferSameMin": XFER_SAME},
         "source": "서울 열린데이터광장 서울교통공사_지하철 호선별 첫차와 막차 정보(OA-15492)", "fetchedAt": fetched,

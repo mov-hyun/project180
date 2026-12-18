@@ -1,0 +1,65 @@
+{
+ "note": "포스터 그림은 저장하지 않고 예매처가 공개한 주소를 불러옵니다. 저작권은 각 공연 기획사·예매처에 있습니다.",
+ "items": {
+  "DAY6": {
+   "url": "https://ticketimage.interpark.com/Play/image/large/26/26016335_p.gif",
+   "page": "https://nol.yanolja.com/ticket/products/26016335",
+   "from": "NOL 티켓"
+  },
+  "THE BOYZ": {
+   "url": "https://cdnticket.melon.co.kr/resource/image/upload/product/2026/11/202611171531379e8ad284-c533-40f1-ba38-4b2c34da6ebd.jpg",
+   "page": "https://ticket.melon.com/performance/index.htm?prodId=214321",
+   "from": "멜론티켓"
+  },
+  "성시경": {
+   "url": "https://ticketimage.interpark.com/Play/image/large/26/26015783_p.gif",
+   "page": "https://nol.yanolja.com/ticket/products/26015783",
+   "from": "NOL 티켓"
+  },
+  "Stray Kids": {
+   "url": "https://ticketimage.interpark.com/Play/image/large/26/26016788_p.gif",
+   "page": "https://nol.yanolja.com/ticket/products/26016788",
+   "from": "NOL 티켓"
+  },
+  "후지이 카제": {
+   "url": "https://cdnticket.melon.co.kr/resource/image/upload/product/2026/06/20260611144538e817c8c4-b53a-4438-9227-1ab4dcb4ba0a.jpg",
+   "page": "https://ticket.melon.com/performance/index.htm?prodId=213396",
+   "from": "멜론티켓"
+  },
+  "NCT WISH": {
+   "url": "https://cdnticket.melon.co.kr/resource/image/upload/product/2026/11/20261126144934bce94963-e7f1-4455-af4a-91950da17a3a.jpg",
+   "page": "https://ticket.melon.com/performance/index.htm?prodId=214071",
+   "from": "멜론티켓"
+  },
+  "태연": {
+   "url": "https://cdnticket.melon.co.kr/resource/image/upload/product/2026/11/20261118131343e42dc400-4edd-44d7-8313-568dd7d9be35.jpg",
+   "page": "https://ticket.melon.com/performance/index.htm?prodId=214353",
+   "from": "멜론티켓"
+  },
+  "PLAVE": {
+   "url": "https://ticketimage.interpark.com/Play/image/large/26/26016784_p.gif",
+   "page": "https://nol.yanolja.com/ticket/products/26016784",
+   "from": "NOL 티켓"
+  },
+  "에픽하이": {
+   "url": "https://cdnticket.melon.co.kr/resource/image/upload/product/2026/10/20261014095525b3c3f0d2-b2c2-4419-aeb8-c29f73e75c68.jpg",
+   "page": "https://ticket.melon.com/performance/index.htm?prodId=213943",
+   "from": "멜론티켓"
+  },
+  "IVE": {
+   "url": "https://cdnticket.melon.co.kr/resource/image/upload/product/2026/12/2026120915104843bca9d8-54c0-40be-bdda-f1ba69f7ed91.jpg",
+   "page": "https://ticket.melon.com/performance/index.htm?prodId=214368",
+   "from": "멜론티켓"
+  },
+  "KATSEYE": {
+   "url": "https://ticketimage.interpark.com/Play/image/large/26/26015604_p.gif",
+   "page": "https://nol.yanolja.com/ticket/products/26015604",
+   "from": "NOL 티켓"
+  },
+  "CNBLUE": {
+   "url": "https://image.toast.com/aaaaab/ticketlink/TKL_5/pst1120.jpg",
+   "page": "https://www.ticketlink.co.kr/help/notice/66365",
+   "from": "티켓링크"
+  }
+ }
+}

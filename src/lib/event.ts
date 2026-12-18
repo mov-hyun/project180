@@ -14,12 +14,15 @@ export function defaultEvent(events: Ev[], now: Date | null): Ev {
   }
   return up.find((e) => e.date >= "2026-12-22") ?? up[0] ?? events[0];
 }
-export function useEvent(events: Ev[], opts: { kspoOnly?: boolean; upcomingOnly?: boolean; /** 리포트: 이미 지난 공연도 계속 본다 */ keepPast?: boolean } = {}) {
+export function useEvent(events: Ev[], opts: { kspoOnly?: boolean; upcomingOnly?: boolean; /** upcomingOnly여도 볼 수 있는 지난 행사 종류(프로야구 지난 경기) */ pastTypes?: string[]; /** 리포트: 이미 지난 공연도 계속 본다 */ keepPast?: boolean } = {}) {
   const st = useStore();
   const mounted = useMounted();
   const now = mounted ? new Date() : null;
   let ev = events.find((e) => e.id === st.eventId);
+  const asked = ev;
   if (ev && !opts.keepPast && ev.kind === "upcoming" && now && dday(ev.date, now) < 0) ev = undefined;
-  if (ev && ((opts.kspoOnly && ev.venue !== "KSPO DOME") || (opts.upcomingOnly && ev.kind !== "upcoming"))) ev = undefined;
-  return { ev: ev ?? defaultEvent(events, now), now, mounted, setEvent: (id: string) => actions.set({ eventId: id }) };
+  if (ev && ((opts.kspoOnly && ev.venue !== "KSPO DOME") || (opts.upcomingOnly && ev.kind !== "upcoming" && !opts.pastTypes?.includes(ev.type ?? "")))) ev = undefined;
+  /** 고른 공연을 이 화면에서 볼 수 없어 다른 공연으로 바꿔 보여 줄 때, 원래 고른 공연 */
+  const swappedFrom = mounted && asked && !ev ? asked : undefined;
+  return { ev: ev ?? defaultEvent(events, now), swappedFrom, now, mounted, setEvent: (id: string) => actions.set({ eventId: id }) };
 }

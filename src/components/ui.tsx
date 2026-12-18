@@ -27,7 +27,7 @@ export function Stat({ label, value, unit, note }: { label: string; value: React
   return (
     <div className="card p-4">
       <p className="label">{label}</p>
-      <p className="num mt-1 text-[26px] font-black leading-9">{value}{unit && <span className="ml-0.5 text-[14px] font-bold text-ink-2">{unit}</span>}</p>
+      <p className="num mt-1 text-[26px] font-extrabold leading-9">{value}{unit && <span className="ml-0.5 text-[14px] font-bold text-ink-2">{unit}</span>}</p>
       {note && <p className="mt-1 text-[12px] leading-5 text-ink-3">{note}</p>}
     </div>
   );
@@ -64,4 +64,218 @@ export function Icon({ name, size = 48, className = "" }: { name: string; size?:
   if (!ok) return null;
   // eslint-disable-next-line @next/next/no-img-element
   return <img ref={ref} src={`/icons/${name}.webp`} alt="" width={size} height={size} className={`shrink-0 select-none ${className}`} style={{ width: size, height: size }} onError={() => setOk(false)} draggable={false} />;
+}
+
+/** 규모를 신호 막대 5칸으로 보여 준다(level 1~5). 가장 큰 값 대비 */
+export const sizeLevel = (v: number, max: number) => (max > 0 && v > 0 ? Math.max(1, Math.min(5, Math.ceil((v / max) * 5))) : 0);
+export function SizeBars({ level, tone = "navy", h = 14 }: { level: number; tone?: "navy" | "white"; h?: number }) {
+  const on = tone === "white" ? "#ffffff" : "#2468f2", off = tone === "white" ? "rgba(255,255,255,.32)" : "#d5dbe3";
+  return (
+    <svg width={h * 1.5} height={h} viewBox="0 0 21 14" role="img" aria-label={`규모 5단계 중 ${level}`} className="shrink-0">
+      {[0, 1, 2, 3, 4].map((i) => <rect key={i} x={i * 4.4} y={10 - i * 2.5} width="3.2" height={4 + i * 2.5} rx="1" fill={i < level ? on : off} />)}
+    </svg>
+  );
+}
+type Aud = { genderSkew: string; femalePct?: number; ageBands: string[]; ageLevels?: number[]; foreignLevel: string };
+const AGES: [number, string][] = [[10, "10대"], [20, "20대"], [30, "30대"], [40, "40대"], [50, "50대"], [60, "60대 이상"]];
+const FOREIGN: [string, string][] = [["낮음", "적음"], ["보통", "보통"], ["높음", "많음"]];
+const ageNums = (bands: string[]) => [...new Set(bands.map((b) => Math.min(60, parseInt(b, 10))).filter((x) => !Number.isNaN(x)))].sort((a, b) => a - b);
+/** 나이대를 한 마디로: 10~30대, 50대 이상, 20대 */
+export function ageText(bands: string[]) {
+  const n = ageNums(bands);
+  if (!n.length) return "";
+  const lo = n[0], hi = n[n.length - 1], run = n.every((x, i) => i === 0 || x - n[i - 1] === 10);
+  if (!run) return n.map((x) => (x === 60 ? "60대 이상" : `${x}`)).join("·") + (hi === 60 ? "" : "대");
+  if (hi === 60) return lo === 60 ? "60대 이상" : `${lo}대 이상`;
+  return lo === hi ? `${lo}대` : `${lo}~${hi}대`;
+}
+const genderText = (skew: string, f?: number) => (f !== undefined ? (f >= 50 ? `여성 ${f}%` : `남성 ${100 - f}%`) : skew.includes("여성") ? "여성 많음" : skew.includes("남성") ? "남성 많음" : "남녀 비슷");
+const foreignText = (level: string) => `외국인 ${FOREIGN.find(([k]) => k === level)?.[1] ?? level}`;
+/** 관객층 칩 세 개: 성별 · 나이대 · 외국인. 글자로 바로 읽힌다 */
+export function AudienceGlyph({ aud, tone = "navy" }: { aud: Aud; tone?: "navy" | "white" }) {
+  const c = `inline-flex items-center whitespace-nowrap rounded-full px-2.5 py-1 text-[12px] font-bold leading-4 ${tone === "white" ? "bg-white/18 text-white" : "bg-tint text-[#1b4fc4]"}`;
+  return (
+    <span className="inline-flex flex-wrap items-center gap-1" role="img" aria-label={`예상 관객: ${genderText(aud.genderSkew, aud.femalePct)}, ${ageText(aud.ageBands)}, ${foreignText(aud.foreignLevel)}`}>
+      <span className={c}>{genderText(aud.genderSkew, aud.femalePct)}</span><span className={c}>{ageText(aud.ageBands)}</span><span className={c}>{foreignText(aud.foreignLevel)}</span>
+    </span>
+  );
+}
+/** 나이대별 관객 비중 꺾은선: 가로 10대~60대 이상, 세로 거의 없음~많음(등급, AI 추정) */
+export function AgeLine({ levels, tone = "navy" }: { levels: number[]; tone?: "navy" | "white" }) {
+  const w = tone === "white";
+  const line = w ? "#ffffff" : "#2468f2", grid = w ? "rgba(255,255,255,.16)" : "#e5e8eb", txt = w ? "rgba(255,255,255,.7)" : "#6b7684", strong = w ? "#ffffff" : "#191f28";
+  const X = (i: number) => 44 + i * 50, Y = (v: number) => 84 - v * 23;
+  const pts = levels.map((v, i) => `${X(i)},${Y(v)}`).join(" ");
+  return (
+    <svg viewBox="0 0 312 112" className="w-full max-w-[420px]" role="img" aria-label={`나이대별 관객: ${AGES.map(([, l], i) => `${l} ${["거의 없음", "적음", "보통", "많음"][levels[i]] ?? ""}`).join(", ")}`}>
+      {[3, 2, 1].map((v) => <g key={v}><line x1="34" x2="304" y1={Y(v)} y2={Y(v)} stroke={grid} strokeWidth="1" /><text x="30" y={Y(v) + 3.5} textAnchor="end" fontSize="10" fontWeight="600" fill={txt}>{["", "적음", "보통", "많음"][v]}</text></g>)}
+      <line x1="34" x2="304" y1={Y(0)} y2={Y(0)} stroke={grid} strokeWidth="1" />
+      <polygon points={`${X(0)},${Y(0)} ${pts} ${X(5)},${Y(0)}`} fill={line} opacity={w ? 0.18 : 0.12} />
+      <polyline points={pts} fill="none" stroke={line} strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      {levels.map((v, i) => <circle key={i} cx={X(i)} cy={Y(v)} r={v === 3 ? 4.5 : 3} fill={v === 3 ? line : w ? "#191f28" : "#ffffff"} stroke={line} strokeWidth="2" />)}
+      {AGES.map(([a, l], i) => <text key={a} x={X(i)} y="104" textAnchor="middle" fontSize="11" fontWeight={levels[i] === 3 ? 800 : 600} fill={levels[i] === 3 ? strong : txt}>{a === 60 ? "60대+" : l}</text>)}
+    </svg>
+  );
+}
+/** 관객층 크게: 성별 막대 · 나이대 칸 · 외국인 칸. 해당하는 칸만 칠한다 */
+export function AudienceBig({ aud, tone = "navy", stack = false }: { aud: Aud; tone?: "navy" | "white"; /** 좁은 칸: 성별·외국인을 한 줄에, 나이대 그래프는 아래 한 줄 전체에 */ stack?: boolean }) {
+  const w = tone === "white";
+  const on = w ? "bg-white text-navy" : "bg-navy text-white", off = w ? "bg-white/12 text-white/55" : "bg-night-3 text-ink-3";
+  const sub = `mb-1.5 text-[12px] font-semibold ${w ? "text-white/65" : "text-ink-3"}`;
+  const cell = "flex h-9 items-center justify-center rounded-lg px-2.5 text-[13px] font-bold";
+  const f = aud.femalePct ?? (aud.genderSkew.includes("여성") ? 68 : aud.genderSkew.includes("남성") ? 32 : 50);
+  const pct = aud.femalePct !== undefined, fw = Math.min(58, Math.max(42, f));   // 좁은 쪽도 글자가 들어가게 너비만 42~58%로 제한
+  const nums = ageNums(aud.ageBands);
+  return (
+    <div className={`grid items-start gap-4 ${stack ? "grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]" : "sm:grid-cols-[minmax(0,1.15fr)_minmax(0,1.9fr)_minmax(0,1fr)]"}`}>
+      <div>
+        <p className={sub}>성별 · <b className={w ? "text-white" : "text-ink"}>{pct ? (f > 55 ? "여성 많음" : f < 45 ? "남성 많음" : "비슷") : genderText(aud.genderSkew)}</b></p>
+        <div className="num flex h-9 gap-0.5 overflow-hidden whitespace-nowrap rounded-lg text-[12px] font-bold" role="img" aria-label={pct ? `여성 ${f}%, 남성 ${100 - f}%` : genderText(aud.genderSkew)}>
+          <span className={`flex items-center justify-center ${f >= 50 ? on : off}`} style={{ width: `${fw}%` }}>여성{pct ? ` ${f}%` : ""}</span>
+          <span className={`flex items-center justify-center ${f <= 50 ? on : off}`} style={{ width: `${100 - fw}%` }}>남성{pct ? ` ${100 - f}%` : ""}</span>
+        </div>
+      </div>
+      <div className={stack ? "order-last col-span-2" : ""}>
+        <p className={sub}>나이대 · <b className={w ? "text-white" : "text-ink"}>{ageText(aud.ageBands)}</b></p>
+        {aud.ageLevels?.length === 6 ? <AgeLine levels={aud.ageLevels} tone={tone} /> : (
+          <div className="grid grid-cols-6 gap-1" role="img" aria-label={`주 관객 ${ageText(aud.ageBands)}`}>
+            {AGES.map(([a, l]) => <span key={a} className={`${cell} px-0 text-[12px] leading-4 ${nums.includes(a) ? on : off}`}>{a === 60 ? <span className="text-center">60대<br />이상</span> : l}</span>)}
+          </div>
+        )}
+      </div>
+      <div>
+        <p className={sub}>외국인 · <b className={w ? "text-white" : "text-ink"}>{foreignText(aud.foreignLevel).slice(4)}</b></p>
+        <div className="grid grid-cols-3 gap-1" role="img" aria-label={foreignText(aud.foreignLevel)}>
+          {FOREIGN.map(([k, l]) => <span key={k} className={`${cell} ${k === aud.foreignLevel ? on : off}`}>{l}</span>)}
+        </div>
+      </div>
+    </div>
+  );
+}
+/** 당장 볼 필요가 없는 설명·출처는 접어 둔다 */
+/** 해치의 친구들(소울프렌즈)은 동서남북을 지키는 사방신이다. 공연장에서 본 방향에 맞는 친구를 길 안내에 쓴다(공식 그림 그대로) */
+export type Dir = "동" | "서" | "남" | "북";
+const FRIEND: Record<Dir, { img: string; name: string }> = { 동: { img: "young", name: "청룡" }, 서: { img: "hou", name: "백호" }, 남: { img: "joo", name: "주작" }, 북: { img: "moo", name: "현무" } };
+export function dirOf(from: { lat: number; lng: number }, to: { lat: number; lng: number }): Dir {
+  const dx = (to.lng - from.lng) * Math.cos((from.lat * Math.PI) / 180), dy = to.lat - from.lat;
+  return Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? "동" : "서") : dy >= 0 ? "북" : "남";
+}
+export const friendName = (d: Dir) => FRIEND[d].name;
+export function DirFriend({ dir, h = 44, className = "" }: { dir: Dir; h?: number; className?: string }) {
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={`/hechi/${FRIEND[dir].img}.webp`} alt={`${dir}쪽을 지키는 ${FRIEND[dir].name}(해치의 친구)`} title={`${dir}쪽 · ${FRIEND[dir].name}`} className={`shrink-0 select-none ${className}`} style={{ height: h, width: "auto" }} draggable={false} />;
+}
+
+/** 고른 공연 대신 다른 공연을 보여 줄 때 붙이는 안내 */
+export function SwapNote({ from, to, what }: { from: { artist: string; venue: string; kind: string }; to: { artist: string; venue: string }; what: string }) {
+  return (
+    <p className="mt-2 rounded-2xl bg-pink-tint px-3.5 py-2.5 text-[13px] leading-5 text-pink-2">
+      <b>{from.artist} · {from.venue}</b>{from.kind === "past" ? "은 지난 공연이라" : from.venue !== "KSPO DOME" ? "은 예보만 열려 있어" : "은 날짜가 지나"} {what}는 <b>{to.artist} · {to.venue}</b> 공연으로 보여 드립니다.
+    </p>
+  );
+}
+
+/** 이름표 + 값 + 작은 설명 칸을 나란히. 긴 문장 대신 키워드와 숫자만 보인다. 넷째 값이 true인 칸은 색과 크기로 강조한다 */
+export function Facts({ items, tone = "light", className = "" }: { items: [string, ReactNode, string?, boolean?][]; tone?: "light" | "dark"; className?: string }) {
+  const dark = tone === "dark";
+  const sub = dark ? "text-white/60" : "text-ink-3";
+  // 상자 대신 구분선과 글자 크기 차이로 나눈다. 핵심 한 가지만 색과 크기를 키운다
+  return (
+    <div className={`grid grid-cols-2 gap-x-5 gap-y-3 sm:flex sm:flex-wrap sm:gap-x-0 ${className}`}>
+      {items.map(([l, v, s, hi], i) => (
+        <div key={l} className={`min-w-0 sm:pr-6 ${hi ? "col-span-2 sm:flex-[1.4_1_auto]" : "sm:flex-[1_1_auto]"} ${i > 0 ? `sm:border-l sm:pl-6 ${dark ? "sm:border-white/15" : "sm:border-line"}` : ""}`}>
+          <p className={`text-[12px] font-semibold leading-5 ${sub}`}>{l}</p>
+          <p className={`num sm:whitespace-nowrap ${hi ? `font-extrabold ${dark ? "text-[28px] leading-9 text-lamp" : "text-[24px] leading-8 text-navy"}` : `font-bold ${dark ? "text-[20px] leading-8" : "text-[17px] leading-7"}`}`}>{v}</p>
+          {s && <p className={`num text-[12px] leading-5 ${sub}`}>{s}</p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+export function More({ label = "자세히 보기", tone = "light", children }: { label?: string; tone?: "light" | "dark"; children: ReactNode }) {
+  return (
+    <details className={`more mt-2 ${tone === "dark" ? "more-dark" : ""}`}>
+      <summary>{label}</summary>
+      <div className={`pb-1 text-[13px] leading-6 ${tone === "dark" ? "text-white/70" : "text-ink-2"}`}>{children}</div>
+    </details>
+  );
+}
+/** 시간대별 증가분 꺾은선(한 시간 단위 다섯 점을 직선으로 잇는다). 둘째 점이 예보 구간 */
+export function HourLine({ values, labels }: { values: number[]; labels: string[] }) {
+  const hi = Math.max(...values, 1), lo = Math.min(...values, 0);
+  const X = (i: number) => 34 + i * 63, Y = (v: number) => 24 + (1 - (v - lo) / (hi - lo)) * 70;
+  const pts = values.map((v, i) => `${X(i)},${Y(v)}`).join(" ");
+  return (
+    <svg viewBox="0 0 320 126" className="mt-2 w-full" role="img" aria-label={values.map((v, i) => `${labels[i]} ${v >= 0 ? "+" : ""}${Math.round(v)}건`).join(", ")}>
+      <rect x={X(1) - 31} y="6" width="62" height="96" rx="10" fill="#e9f1fe" />
+      <line x1="10" x2="310" y1={Y(0)} y2={Y(0)} stroke="#d5dbe3" strokeWidth="1" />
+      <polygon points={`${X(0)},${Y(0)} ${pts} ${X(4)},${Y(0)}`} fill="#2468f2" opacity="0.12" />
+      <polyline points={pts} fill="none" stroke="#2468f2" strokeWidth="2.5" strokeLinejoin="round" strokeLinecap="round" />
+      {values.map((v, i) => (
+        <g key={i}>
+          <circle cx={X(i)} cy={Y(v)} r={i === 1 ? 5 : 3.2} fill={i === 1 ? "#2468f2" : "#ffffff"} stroke="#2468f2" strokeWidth="2" />
+          <text x={X(i)} y={Y(v) - 9} textAnchor="middle" fontSize={i === 1 ? 13 : 11} fontWeight={i === 1 ? 800 : 600} fill={i === 1 ? "#1b4fc4" : "#6b7684"}>{v > 0 ? "+" : ""}{Math.round(v).toLocaleString("ko-KR")}</text>
+          <text x={X(i)} y="119" textAnchor="middle" fontSize="11" fontWeight={i === 1 ? 800 : 600} fill={i === 1 ? "#191f28" : "#6b7684"}>{labels[i]}</text>
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+type SpreadDay = { date: string; name: string; w: number };
+/** 가로로 겹치는 점은 세 줄로 번갈아 올린다 */
+function stagger<T extends { x: number }>(pts: T[]): (T & { y: number })[] {
+  const out: (T & { y: number })[] = [];
+  let lastX = -99, row = 0;
+  for (const p of pts) { row = p.x - lastX < 9 ? (row + 1) % 3 : 0; lastX = p.x; out.push({ ...p, y: 40 - row * 9 }); }
+  return out;
+}
+/** 지난 행사일 하나하나를 점으로: 가로가 그날의 실제 증가분, 진할수록 이번 공연과 비슷한 가수. 색칠한 구간에 절반이 모여 있다 */
+function LegendDot({ fill, stroke }: { fill: string; stroke: string }) {
+  return <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: fill, boxShadow: `inset 0 0 0 1.5px ${stroke}` }} />;
+}
+export function Spread({ values, days, mean, band }: { values: number[]; days: SpreadDay[]; mean: number; band?: number[] }) {
+  if (!values.length) return null;
+  const lo = Math.min(0, ...values), hi = Math.max(...values, mean, 1);
+  const X = (v: number) => 14 + ((v - lo) / (hi - lo || 1)) * 292;
+  const order = values.map((v, i) => ({ v, d: days[i] })).sort((a, b) => a.v - b.v);
+  const pts = stagger(order.map((p) => ({ ...p, x: X(p.v) })));
+  const sign = (v: number) => `${v > 0 ? "+" : ""}${Math.round(v).toLocaleString("ko-KR")}`;
+  const same = days.some((d) => d.w >= 0.7), near = days.some((d) => d.w >= 0.35 && d.w < 0.7), far = days.some((d) => d.w < 0.35);
+  return (
+    <div>
+    <svg viewBox="0 0 320 74" className="mt-2 w-full max-w-[520px]" role="img" aria-label={`지난 ${values.length}일의 실제 값: 가장 적은 날 ${sign(Math.min(...values))}건, 가장 많은 날 ${sign(Math.max(...values))}건, 예보 ${sign(mean)}건`}>
+      {band && <rect x={X(band[0])} y="14" width={Math.max(2, X(band[1]) - X(band[0]))} height="34" rx="6" fill="#e9f1fe" />}
+      <line x1="14" x2="306" y1="48" y2="48" stroke="#d5dbe3" strokeWidth="1" />
+      {lo < 0 && <line x1={X(0)} x2={X(0)} y1="44" y2="52" stroke="#9aa4b2" strokeWidth="1" />}
+      {pts.map((p, i) => (
+        <circle key={i} cx={p.x} cy={p.y} r="4" fill={p.d.w >= 0.7 ? "#2468f2" : p.d.w >= 0.35 ? "#8fb2f7" : "#ffffff"} stroke={p.d.w >= 0.35 ? "#2468f2" : "#aab4c2"} strokeWidth="1.5">
+          <title>{`${p.d.date.slice(0, 4)}.${p.d.date.slice(4, 6)}.${p.d.date.slice(6)} ${p.d.name} ${sign(p.v)}건`}</title>
+        </circle>
+      ))}
+      <line x1={X(mean)} x2={X(mean)} y1="8" y2="52" stroke="#191f28" strokeWidth="1.5" />
+      <text x={Math.min(270, Math.max(50, X(mean)))} y="7" textAnchor="middle" fontSize="10" fontWeight="800" fill="#191f28">이번 예보 {sign(mean)}건</text>
+      <text x="14" y="66" fontSize="9" fontWeight="600" fill="#6b7684">{lo === 0 ? "0건" : `가장 적었던 날 ${sign(Math.min(...values))}`}</text>
+      <text x="306" y="66" textAnchor="end" fontSize="9" fontWeight="600" fill="#6b7684">가장 많았던 날 {sign(Math.max(...values))}건</text>
+    </svg>
+    <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-ink-3">
+      <span className="text-ink-2">점 1개 = 지난 공연 하루</span>
+      {same && <span className="flex items-center gap-1"><LegendDot fill="#2468f2" stroke="#2468f2" />같은 가수</span>}
+      {near && <span className="flex items-center gap-1"><LegendDot fill="#8fb2f7" stroke="#2468f2" />관객층 비슷</span>}
+      {far && <span className="flex items-center gap-1"><LegendDot fill="#fff" stroke="#aab4c2" />덜 비슷</span>}
+      {band && <span className="flex items-center gap-1"><i className="inline-block h-2.5 w-4 rounded-sm bg-tint" />절반이 든 범위</span>}
+      <span className="flex items-center gap-1"><i className="inline-block h-3 w-[2px] bg-ink" />이번 예보</span>
+    </p>
+    </div>
+  );
+}
+/** 예보가 어느 지난 공연에 기대는지 한 줄로 */
+export function basisText(f: { method?: string; basis?: { days: number; sameArtistDays: number; groupCount: number; groups: { name: string; days: number }[] } | null }, artist: string, venue: string) {
+  const b = f.basis;
+  if (!b || !b.days) return "";
+  if (f.method !== "similar") return `${venue} 지난 공연 ${b.days}일 평균`;
+  const others = b.groups.filter((g) => g.name !== artist);
+  const names = others.slice(0, 3).map((g) => g.name).join("·");
+  if (b.sameArtistDays) return `${artist} 지난 공연 ${b.sameArtistDays}일${others.length ? ` + 관객층이 비슷한 ${names} 등 ${b.groupCount - 1}팀 ${b.days - b.sameArtistDays}일` : ""}`;
+  return `관객층이 비슷한 순으로 ${names} 등 ${b.groupCount}팀 ${b.days}일`;
 }

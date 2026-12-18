@@ -89,12 +89,22 @@ def dong_names() -> dict:
     return out
 
 
+def day_path(date: str) -> Path:
+    """논문 연구 때 추출한 날짜가 먼저, 없으면 대회 중 추가로 받은 날짜(cache/od_extra)."""
+    p = RAW_ROOT / f"03_데이터/filtered/od_relevant_{date}.csv"
+    return p if p.exists() else CACHE / "od_extra" / f"od_relevant_{date}.csv"
+
+
+def has_day(date: str) -> bool:
+    return day_path(date).exists()
+
+
 @lru_cache(None)
 def load_day(date: str, origin: str):
     """하루치 추출 생활이동에서 origin 출발분만.
     반환: {hour: {"dom": Counter(서울 도착동), "all": Counter(서울 도착동),
                   "div": Counter(구분별 전체 도착, 서울 밖 포함)}}"""
-    p = RAW_ROOT / f"03_데이터/filtered/od_relevant_{date}.csv"
+    p = day_path(date)
     res = defaultdict(lambda: {"dom": Counter(), "all": Counter(), "div": Counter()})
     if not p.exists():
         return res

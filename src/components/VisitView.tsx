@@ -15,7 +15,7 @@ export default function VisitView({ events, shops }: { events: E[]; shops: S[] }
   const shop = shops.find((s) => s.id === sp.get("s"));
   const ev = events.find((e) => e.id === sp.get("e"));
   const [res, setRes] = useState<"linked" | "walkin" | "duplicate" | null>(null);
-  if (!shop || !ev) return <div className="card mx-auto max-w-md p-6 text-center"><p className="text-[17px] font-black">QR을 읽지 못했습니다</p><p className="mt-1 text-ink-2">가게의 QR을 다시 찍어 주세요.</p><Link href="/" className="btn btn-ghost mt-5 w-full">처음으로</Link></div>;
+  if (!shop || !ev) return <div className="card mx-auto max-w-md p-6 text-center"><p className="text-[17px] font-extrabold">QR을 읽지 못했습니다</p><p className="mt-1 text-ink-2">가게의 QR을 다시 찍어 주세요.</p><Link href="/" className="btn btn-ghost mt-5 w-full">처음으로</Link></div>;
   const sel = st.sels.find((x) => x.eventId === ev.id && x.shopId === shop.id);
   const already = mounted && st.visits.some((v) => v.eventId === ev.id && v.shopId === shop.id);
   const done = res ?? (already ? "duplicate" : null);
@@ -25,7 +25,7 @@ export default function VisitView({ events, shops }: { events: E[]; shops: S[] }
     <div className="mx-auto max-w-md">
       <div className="card p-7 text-center">
         <p className="text-[14px] font-bold text-ink-2">{kDate(ev.date, ev.weekday)} {ev.artist} 공연</p>
-        <h1 className="mt-1 text-[25px] font-black tracking-tight">{shop.name}</h1>
+        <h1 className="mt-1 text-[25px] font-extrabold tracking-tight">{shop.name}</h1>
         <p className="text-[14px] text-ink-3">{shop.category} · {shop.dongName} · 가상 상점</p>
         {ticket && <p className="mt-4 rounded-2xl bg-tint px-4 py-3 text-[14px] leading-6 text-ink-2">오늘 공연 티켓을 사장님께 보여 주세요<br /><b className="text-[16px] text-navy">{ticket}</b></p>}
         {!done ? (
@@ -36,8 +36,8 @@ export default function VisitView({ events, shops }: { events: E[]; shops: S[] }
         ) : (
           <div className="rise mt-6" role="status">
             <Hechi pose="heart" h={150} className="mx-auto" />
-            <p className="mt-3 text-[20px] font-black">{done === "duplicate" ? "이미 확인된 방문입니다" : "방문이 확인됐습니다"}</p>
-            <p className="mt-1 text-[15px] leading-7 text-ink-2">{done === "linked" ? "미리 고른 관객이 실제로 온 것으로 기록했습니다." : done === "walkin" ? "지나가다 들른 방문으로 기록했습니다." : "같은 방문은 한 번만 셉니다."}</p>
+            <p className="mt-3 text-[20px] font-extrabold">{done === "duplicate" ? "이미 확인된 방문입니다" : "방문이 확인됐습니다"}</p>
+            <p className="mt-1 text-[15px] leading-7 text-ink-2">{done === "linked" ? `미리 고른 관객이 실제로 온 것으로 기록했습니다. QR 확인 1건 · 일행 ${sel?.people ?? 1}명.` : done === "walkin" ? "지나가다 들른 방문으로 기록했습니다." : "같은 방문은 한 번만 셉니다."}</p>
           </div>
         )}
       </div>

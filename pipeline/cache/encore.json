@@ -1,0 +1,590 @@
+{
+  "fetchedAt": "2026-12-18T19:11:18+09:00",
+  "note": "과거 단독 콘서트의 실제 소요 시간 사례. 비공식 추정의 근거.",
+  "artists": {
+    "DAY6": {
+      "samples": [
+        {
+          "date": "2024-04-14",
+          "venue": "서울 잠실실내체육관",
+          "start": "17:00",
+          "announcedMin": null,
+          "actualMin": 180,
+          "endTime": null,
+          "encore": "팬 합창 제외 8곡(반복 포함, 팬기록)",
+          "sourceType": "언론",
+          "url": "https://www.kmib.co.kr/article/20240415500617",
+          "evidence": "잠실 마지막 회차에서 팬들과 약 세 시간 동안 공연했다.",
+          "scheduleUrl": "https://m.ticket.yes24.com/Notice/Detail.aspx?bid=14164&order=1",
+          "additionalUrls": [
+            "https://www.hankyung.com/article/202404149890H",
+            "https://www.setlist.fm/setlist/day6/2024/jamsil-arena-seoul-south-korea-3abfd9b.html"
+          ],
+          "note": "국민일보와 한국경제의 약 180분을 채택했다. setlist.fm의 240분과 달라 종료 시각은 미확인이다."
+        },
+        {
+          "date": "2024-12-21",
+          "venue": "서울 고척스카이돔",
+          "start": "18:00",
+          "announcedMin": 150,
+          "actualMin": 225,
+          "endTime": null,
+          "encore": "8곡 외 즉흥 재연 1곡",
+          "sourceType": "언론",
+          "url": "https://www.khan.co.kr/article/202412221433001/amp",
+          "evidence": "예정 150분을 넘겨 즉흥 앙코르까지 225분 만에 마쳤다.",
+          "scheduleUrl": "https://m.ticket.yes24.com/Notice/Detail.aspx?bid=15171&order=1",
+          "additionalUrls": [
+            "https://www.edaily.co.kr/News/Read?mediaCodeNo=258&newsId=01180806639120816",
+            "https://www.hankookilbo.com/news/article/amp/A2024122216130000120"
+          ],
+          "note": "예정과 종료를 함께 밝힌 경향신문 기준이다. 한국일보는 약 210분으로 보도했다. 150분은 기사에 명시된 예정 시간이다."
+        },
+        {
+          "date": "2025-05-18",
+          "venue": "서울 KSPO DOME",
+          "start": "17:00",
+          "announcedMin": null,
+          "actualMin": 210,
+          "endTime": null,
+          "encore": null,
+          "sourceType": "언론",
+          "url": "https://enews.imbc.com/News/ViewAmp/461554",
+          "evidence": "월드투어 마지막 날 공연을 210분으로 보도했다.",
+          "scheduleUrl": "https://m.ticket.yes24.com/Notice/Detail.aspx?bid=15839&order=1",
+          "additionalUrls": [
+            "https://www.kmib.co.kr/article/20250519500512"
+          ],
+          "note": "iMBC의 분 단위 보도를 채택했다. 국민일보는 4시간에 달했다고 표현했다."
+        }
+      ],
+      "summary": {
+        "n": 3,
+        "actualMedianMin": 210,
+        "overAnnouncedMedianMin": 75,
+        "confidence": "보통"
+      },
+      "upcomingAnnouncedMin": null,
+      "upcomingAnnouncedUrl": null
+    },
+    "THE BOYZ": {
+      "samples": [
+        {
+          "date": "2023-12-03",
+          "venue": "서울 KSPO DOME",
+          "start": "16:00",
+          "announcedMin": 180,
+          "actualMin": 240,
+          "endTime": null,
+          "encore": null,
+          "sourceType": "언론",
+          "url": "https://www.dispatch.co.kr/2273365",
+          "evidence": "제너레이션 서울 앙코르 마지막 회차를 다룬 기사에서 30곡 240분으로 보도했다.",
+          "scheduleUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=4769&mid=a20301010200",
+          "additionalUrls": [
+            "https://www.tvdaily.co.kr/read.php3?aid=17016554461694158010"
+          ],
+          "note": "사흘 공연을 종합한 보도로 마지막 회차 한 건만 반영했다."
+        },
+        {
+          "date": "2024-07-14",
+          "venue": "서울 KSPO DOME",
+          "start": "16:00",
+          "announcedMin": null,
+          "actualMin": 240,
+          "endTime": null,
+          "encore": "6곡(팬기록)",
+          "sourceType": "언론",
+          "url": "https://www.chosun.com/entertainments/music/2024/07/15/DLPZJBFSIOATWKK2XGWP2CL5EE/",
+          "evidence": "제너레이션 II 서울 마지막 날 약 30곡으로 240분가량 공연했다.",
+          "scheduleUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=4839&mid=a20301010200",
+          "additionalUrls": [
+            "https://www.setlist.fm/setlist/the-boyz/2024/kspo-dome-seoul-south-korea-2b5624da.html"
+          ]
+        },
+        {
+          "date": "2026-04-24",
+          "venue": "서울 KSPO DOME",
+          "start": "19:00",
+          "announcedMin": null,
+          "actualMin": 180,
+          "endTime": "22:00",
+          "encore": "6곡",
+          "sourceType": "팬기록",
+          "url": "https://www.setlist.fm/setlist/the-boyz/2026/kspo-dome-seoul-south-korea-2b498c82.html",
+          "evidence": "인터젝션 첫날 팬 기록상 19:00에 시작해 22:00에 종료했다.",
+          "scheduleUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=5086&mid=a20301010100"
+        }
+      ],
+      "summary": {
+        "n": 3,
+        "actualMedianMin": 240,
+        "overAnnouncedMedianMin": 60,
+        "confidence": "보통"
+      },
+      "upcomingAnnouncedMin": 120,
+      "upcomingAnnouncedUrl": "https://ticket.melon.com/performance/index.htm?prodId=214321"
+    },
+    "성시경": {
+      "samples": [
+        {
+          "date": "2024-12-27",
+          "venue": "서울 KSPO DOME",
+          "start": "19:30",
+          "announcedMin": 120,
+          "actualMin": null,
+          "endTime": "23:00",
+          "encore": null,
+          "sourceType": "팬기록",
+          "url": "https://www.miniseries.co.kr/boardView.do?bbsNo=79hcek6xG619v0Ky066t&menuId=4I1x3",
+          "evidence": "관객은 게스트와 앙코르 포함 25곡을 마친 시각을 23:00쯤으로 회상했다.",
+          "scheduleUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=4900&mid=a20301010200",
+          "note": "종료 시각은 근사치다. 후기의 4시간과 공지 시각 기준 경과가 달라 소요 시간은 제외했다."
+        },
+        {
+          "date": "2025-12-28",
+          "venue": "서울 KSPO DOME",
+          "start": "18:00",
+          "announcedMin": 120,
+          "actualMin": 210,
+          "endTime": null,
+          "encore": null,
+          "sourceType": "팬기록",
+          "url": "https://theddari.com/trends/telegram/1411322612/15950",
+          "evidence": "연말 마지막 회차 관객이 약 3시간 30분으로 기록했다.",
+          "scheduleUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=5042&mid=a20301010200",
+          "additionalUrls": [
+            "https://www.newsis.com/view/NISX20251229_0003457875"
+          ],
+          "note": "팬 후기는 210분에 가깝다고 했고 뉴시스는 210분 넘게 관람했다고 보도했다."
+        }
+      ],
+      "summary": {
+        "n": 2,
+        "actualMedianMin": 210,
+        "overAnnouncedMedianMin": 90,
+        "confidence": "낮음"
+      },
+      "upcomingAnnouncedMin": 120,
+      "upcomingAnnouncedUrl": "https://nol.yanolja.com/ticket/products/26015783"
+    },
+    "Stray Kids": {
+      "samples": [
+        {
+          "date": "2023-10-22",
+          "venue": "서울 고척스카이돔",
+          "start": "17:00",
+          "announcedMin": null,
+          "actualMin": 210,
+          "endTime": null,
+          "encore": "6곡(팬기록)",
+          "sourceType": "언론",
+          "url": "https://www.yna.co.kr/view/AKR20231022053000005",
+          "evidence": "고척 마지막 공연은 앙코르까지 3시간 반 가까이 이어졌다.",
+          "scheduleUrl": "https://m.ticket.yes24.com/Notice/Detail.aspx?bid=13475",
+          "additionalUrls": [
+            "https://www.setlist.fm/setlist/stray-kids/2023/gocheok-sky-dome-seoul-south-korea-2ba0e472.html"
+          ]
+        },
+        {
+          "date": "2024-09-01",
+          "venue": "서울 KSPO DOME",
+          "start": "17:00",
+          "announcedMin": null,
+          "actualMin": 180,
+          "endTime": "20:05",
+          "encore": "두 차례 총 8곡(팬기록)",
+          "sourceType": "언론",
+          "url": "https://www.dispatch.co.kr/2304297",
+          "evidence": "예상 150분보다 약 30분 길어졌다. 팬 기록은 17:00~20:05다.",
+          "scheduleUrl": "https://m.ticket.yes24.com/Notice/Detail.aspx?bid=14658&order=3&type=1",
+          "additionalUrls": [
+            "https://www.setlist.fm/setlist/stray-kids/2024/kspo-dome-seoul-south-korea-3b549488.html",
+            "https://www.khan.co.kr/article/202409022022015",
+            "https://m.nocutnews.co.kr/news/6204757"
+          ],
+          "note": "실제 소요는 디스패치의 근삿값이다. 팬 기록은 185분, 노컷뉴스는 150분이다. 기사 속 예상은 공식 공지 여부가 미확인이다."
+        },
+        {
+          "date": "2025-10-18",
+          "venue": "인천아시아드주경기장",
+          "start": "19:00",
+          "announcedMin": null,
+          "actualMin": 210,
+          "endTime": null,
+          "encore": "두 차례 총 8곡(팬기록)",
+          "sourceType": "언론",
+          "url": "https://www.billboard.co.kr/editorial/review/article/skz_ate/",
+          "evidence": "인천 첫날 메들리 포함 30곡 넘게 소화하며 3시간 반 공연했다.",
+          "scheduleUrl": "https://m.ticket.yes24.com/Notice/Detail.aspx?bid=16581&order=2&type=1",
+          "additionalUrls": [
+            "https://www.setlist.fm/setlist/stray-kids/2025/incheon-asiad-main-stadium-incheon-south-korea-43403737.html"
+          ]
+        }
+      ],
+      "summary": {
+        "n": 3,
+        "actualMedianMin": 210,
+        "overAnnouncedMedianMin": null,
+        "confidence": "보통"
+      },
+      "upcomingAnnouncedMin": null,
+      "upcomingAnnouncedUrl": null
+    },
+    "후지이 카제": {
+      "samples": [
+        {
+          "date": "2023-06-24",
+          "venue": "서울 광운대학교 동해문화예술관 대극장",
+          "start": "19:00",
+          "announcedMin": null,
+          "actualMin": 80,
+          "endTime": "20:25",
+          "encore": null,
+          "sourceType": "팬기록",
+          "url": "https://www.setlist.fm/setlist/fujii-kaze/2023/donghae-arts-center-seoul-south-korea-63a64637.html",
+          "evidence": "피아노 투어 서울 공연은 실제 19:05부터 20:25까지 80분이었다.",
+          "scheduleUrl": "https://www.ticketlink.co.kr/help/notice/56655",
+          "note": "티켓링크는 60분 이상으로만 공지했다. 고정 러닝타임이 없어 초과분 산정에서 제외했다."
+        },
+        {
+          "date": "2024-12-14",
+          "venue": "서울 고척스카이돔",
+          "start": "19:00",
+          "announcedMin": null,
+          "actualMin": 100,
+          "endTime": null,
+          "encore": "1곡(팬기록)",
+          "sourceType": "팬기록",
+          "url": "https://gall.dcinside.com/mgallery/board/view/?id=singer_&no=108650",
+          "evidence": "고척돔 관객이 공연 전체를 약 100분으로 회고했다.",
+          "scheduleUrl": "https://www.ticketlink.co.kr/help/notice/60324",
+          "additionalUrls": [
+            "https://www.setlist.fm/setlist/fujii-kaze/2024/gocheok-sky-dome-seoul-south-korea-3352e0c9.html"
+          ]
+        }
+      ],
+      "summary": {
+        "n": 2,
+        "actualMedianMin": 90,
+        "overAnnouncedMedianMin": null,
+        "confidence": "낮음"
+      },
+      "upcomingAnnouncedMin": null,
+      "upcomingAnnouncedUrl": null
+    },
+    "NCT WISH": {
+      "samples": [
+        {
+          "date": "2025-11-02",
+          "venue": "인천 인스파이어 아레나",
+          "start": "16:00",
+          "announcedMin": null,
+          "actualMin": 180,
+          "endTime": null,
+          "encore": "기사에 4곡 명시",
+          "sourceType": "언론",
+          "url": "https://m.news.nate.com/view/20251102n15299",
+          "evidence": "첫 투어 인천 마지막 회차는 약 3시간 동안 26곡을 선보였다.",
+          "scheduleUrl": "https://weverse.io/nctwish/notice/29223?hl=ko"
+        },
+        {
+          "date": "2026-04-19",
+          "venue": "서울 KSPO DOME",
+          "start": "16:00",
+          "announcedMin": null,
+          "actualMin": 180,
+          "endTime": null,
+          "encore": "재앙코르 1곡, 앙코르 전체 곡 수 미확인",
+          "sourceType": "언론",
+          "url": "https://fannstar.tf.co.kr/fnnews/read/306924",
+          "evidence": "더팩트는 앙코르 포함 약 3시간으로 보도했다.",
+          "scheduleUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=5089&mid=a20301010200",
+          "additionalUrls": [
+            "https://www.yna.co.kr/view/AKR20260419049000005",
+            "https://www.nocutnews.co.kr/news/6504674",
+            "https://www.tenasia.co.kr/article/2026041912174"
+          ],
+          "note": "연합뉴스도 약 3시간으로 봤다. 노컷뉴스는 재앙코르까지 3시간 초과, 텐아시아는 약 210분으로 보도했다."
+        }
+      ],
+      "summary": {
+        "n": 2,
+        "actualMedianMin": 180,
+        "overAnnouncedMedianMin": null,
+        "confidence": "낮음"
+      },
+      "upcomingAnnouncedMin": null,
+      "upcomingAnnouncedUrl": null
+    },
+    "태연": {
+      "samples": [
+        {
+          "date": "2023-06-04",
+          "venue": "서울 KSPO DOME",
+          "start": "17:00",
+          "announcedMin": null,
+          "actualMin": 120,
+          "endTime": null,
+          "encore": "2곡(팬기록)",
+          "sourceType": "언론",
+          "url": "https://www.edaily.co.kr/News/Read?mediaCodeNo=258&newsId=02089366635638440",
+          "evidence": "디 오드 오브 러브 서울 마지막 날 약 두 시간을 채웠다.",
+          "scheduleUrl": "https://m.ticket.yes24.com/Notice/Detail.aspx?bid=13020&order=1&type=1",
+          "additionalUrls": [
+            "https://www.setlist.fm/setlist/taeyeon/2023/kspo-dome-seoul-south-korea-2ba6a86e.html",
+            "https://news.nate.com/view/20230604n14347",
+            "https://news.nate.com/view/20230604n14123"
+          ],
+          "note": "이데일리와 한국경제는 120분, JTBC는 130분으로 보도했다."
+        },
+        {
+          "date": "2025-03-09",
+          "venue": "서울 KSPO DOME",
+          "start": "17:00",
+          "announcedMin": null,
+          "actualMin": 150,
+          "endTime": null,
+          "encore": "2곡",
+          "sourceType": "언론",
+          "url": "https://www.edaily.co.kr/News/Read?mediaCodeNo=258&newsId=01203766642101680",
+          "evidence": "더 텐스 서울 공연에서 앙코르를 포함해 25곡을 150분간 불렀다.",
+          "scheduleUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=4925&mid=a20301010100",
+          "note": "서울 3회 종합 리뷰로 마지막 회차 한 건만 반영했다."
+        }
+      ],
+      "summary": {
+        "n": 2,
+        "actualMedianMin": 135,
+        "overAnnouncedMedianMin": null,
+        "confidence": "낮음"
+      },
+      "upcomingAnnouncedMin": null,
+      "upcomingAnnouncedUrl": null
+    },
+    "PLAVE": {
+      "samples": [
+        {
+          "date": "2025-08-17",
+          "venue": "서울 KSPO DOME",
+          "start": "17:00",
+          "announcedMin": null,
+          "actualMin": 180,
+          "endTime": null,
+          "encore": "기사에서 마지막 앙코르 2곡 언급",
+          "sourceType": "언론",
+          "url": "https://news.nate.com/view/20250818n12419",
+          "evidence": "첫 아시아 투어의 서울 공연은 앙코르까지 약 세 시간 진행됐다.",
+          "scheduleUrl": "https://weverse.io/plave/notice/27537?hl=ko",
+          "additionalUrls": [
+            "https://www.namu.moe/w/DASH%3A%20Quantum%20Leap"
+          ],
+          "note": "마지막 날을 다룬 서울 종합 보도 기준이다. 팬 편집 자료의 17일 기록은 170분이다."
+        },
+        {
+          "date": "2025-11-22",
+          "venue": "서울 고척스카이돔",
+          "start": "18:00",
+          "announcedMin": null,
+          "actualMin": 180,
+          "endTime": null,
+          "encore": "5곡",
+          "sourceType": "언론",
+          "url": "https://news.nate.com/view/20251123n14386",
+          "evidence": "아시아 투어 앙코르 마지막 날 약 3시간 동안 22곡을 선보였다.",
+          "scheduleUrl": "https://weverse.io/plave/notice/30054?hl=ko",
+          "additionalUrls": [
+            "https://sports.khan.co.kr/article/202511240842003/amp",
+            "https://www.namu.moe/w/DASH%3A%20Quantum%20Leap"
+          ],
+          "note": "팬 편집 자료는 185분으로 기록했다."
+        },
+        {
+          "date": "2026-09-12",
+          "venue": "인천 문학경기장 주경기장",
+          "start": "19:00",
+          "announcedMin": null,
+          "actualMin": 180,
+          "endTime": null,
+          "encore": "미공개곡 1절 포함, 전체 곡 수 미확인",
+          "sourceType": "언론",
+          "url": "https://www.wikitree.co.kr/articles/1159055",
+          "evidence": "첫 스타디움 공연은 약 세 시간 이어졌고 앙코르에서 미공개곡을 공개했다.",
+          "scheduleUrl": "https://nol.yanolja.com/ticket/products/26008189"
+        }
+      ],
+      "summary": {
+        "n": 3,
+        "actualMedianMin": 180,
+        "overAnnouncedMedianMin": null,
+        "confidence": "보통"
+      },
+      "upcomingAnnouncedMin": null,
+      "upcomingAnnouncedUrl": null
+    },
+    "에픽하이": {
+      "samples": [
+        {
+          "date": "2023-12-15",
+          "venue": "서울 올림픽공원 핸드볼경기장",
+          "start": "20:00",
+          "announcedMin": 120,
+          "actualMin": 180,
+          "endTime": null,
+          "encore": null,
+          "sourceType": "팬기록",
+          "url": "https://gall.dcinside.com/mini/board/view/?id=epikhighishere&no=10969",
+          "evidence": "20주년 첫날 관객이 예고된 두 시간보다 한 시간 길었다고 기록했다.",
+          "scheduleUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=4766&mid=a20301010100",
+          "additionalUrls": [
+            "https://www.stagepick.co.kr/performances/detail/2vW9RXRXpA3tXLXk"
+          ]
+        }
+      ],
+      "summary": {
+        "n": 1,
+        "actualMedianMin": 180,
+        "overAnnouncedMedianMin": 60,
+        "confidence": "낮음"
+      },
+      "upcomingAnnouncedMin": 120,
+      "upcomingAnnouncedUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=5176&mid=a20301070000"
+    },
+    "IVE": {
+      "samples": [
+        {
+          "date": "2024-08-11",
+          "venue": "서울 KSPO DOME",
+          "start": "17:00",
+          "announcedMin": 120,
+          "actualMin": 180,
+          "endTime": null,
+          "encore": "3곡(팬기록, 반복 제외)",
+          "sourceType": "언론",
+          "url": "https://www.kyungjeilbo.com/view/20240813004822041",
+          "evidence": "첫 월드투어 서울 앙코르 마지막 날을 다룬 리뷰에서 약 3시간으로 보도했다.",
+          "scheduleUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=4849&mid=a20301010200",
+          "additionalUrls": [
+            "https://www.setlist.fm/setlist/ive/2024/kspo-dome-seoul-south-korea-73565a31.html",
+            "https://www.topstarnews.net/news/articleView.html?idxno=15530242",
+            "https://m.news.nate.com/view/20240811n16437?cpcd=&list=recent&mid=e01"
+          ]
+        },
+        {
+          "date": "2025-11-02",
+          "venue": "서울 KSPO DOME",
+          "start": "16:00",
+          "announcedMin": 120,
+          "actualMin": 150,
+          "endTime": "18:30",
+          "encore": "두 차례 총 3곡(팬기록)",
+          "sourceType": "언론",
+          "url": "https://www.mk.co.kr/news/culture/11458411",
+          "evidence": "앙코르 포함 27곡에 약 150분이 걸렸다. 팬 기록상 18:30 종료다.",
+          "scheduleUrl": "https://s.thekpop.kr/s/b33a95f1",
+          "additionalUrls": [
+            "https://www.setlist.fm/setlist/ive/2025/kspo-dome-seoul-south-korea-3b404c34.html",
+            "https://moneyconnet.com/30171"
+          ],
+          "note": "러닝타임은 공연 공지를 옮긴 일정 자료 2곳에서 대조했다. 원 예매 페이지의 직접 확인은 미완료다."
+        }
+      ],
+      "summary": {
+        "n": 2,
+        "actualMedianMin": 165,
+        "overAnnouncedMedianMin": 45,
+        "confidence": "낮음"
+      },
+      "upcomingAnnouncedMin": 120,
+      "upcomingAnnouncedUrl": "https://ticket.melon.com/performance/index.htm?prodId=214368"
+    },
+    "KATSEYE": {
+      "samples": [
+        {
+          "date": "2025-11-15",
+          "venue": "미국 미니애폴리스 Armory",
+          "start": "20:30",
+          "announcedMin": null,
+          "actualMin": 70,
+          "endTime": "22:05",
+          "encore": "2곡(팬기록)",
+          "sourceType": "언론",
+          "url": "https://www.startribune.com/katseye-minneapolis-kpop-beautiful-chaos-gabriela-gnarly/601526405",
+          "evidence": "첫 투어 개막 공연은 약 70분이었다. 팬 기록상 22:05에 끝났다.",
+          "scheduleUrl": "https://www.katseye.world/gig/saturday-november-15th-2025-armory/",
+          "additionalUrls": [
+            "https://www.setlist.fm/setlist/katseye/2025/minneapolis-armory-minneapolis-mn-334f7ca9.html"
+          ],
+          "note": "신문 보도는 70분이다. 팬 기록은 실제 20:50~22:05로 75분이다."
+        },
+        {
+          "date": "2025-11-19",
+          "venue": "미국 보스턴 MGM Music Hall at Fenway",
+          "start": "20:30",
+          "announcedMin": null,
+          "actualMin": 70,
+          "endTime": null,
+          "encore": "2곡",
+          "sourceType": "언론",
+          "url": "https://www.boston.com/culture/concert-reviews/2025/11/20/review-setlist-young-fans-lit-up-for-katseye-at-mgm-music-hall/",
+          "evidence": "보스턴 공연은 앙코르 두 곡을 포함해 약 70분이었다.",
+          "scheduleUrl": "https://discover.events.com/us/massachusetts/south-bay/e/amp/leisure/katseye-beautiful-chaos-tour-mgm-music-hall-fenway-453844912",
+          "additionalUrls": [
+            "https://concerts.consequence.net/events/katseye-at-mgm-music-hall-at-fenway-on-2025-11-19-20-00",
+            "https://www.livenation.com/api/calendar/KovZ917AEJz/mgm-music-hall-at-fenway-upcoming-events.pdf#page=1"
+          ],
+          "note": "공연 안내 두 곳의 20:30을 채택했다. Live Nation 일정표에는 20:00으로 기재됐다."
+        },
+        {
+          "date": "2025-12-12",
+          "venue": "미국 잉글우드 YouTube Theater",
+          "start": "20:00",
+          "announcedMin": null,
+          "actualMin": 80,
+          "endTime": "21:55",
+          "encore": "2곡",
+          "sourceType": "팬기록",
+          "url": "https://www.setlist.fm/setlist/katseye/2025/youtube-theater-inglewood-ca-434c5f5b.html",
+          "evidence": "예정 20:00보다 늦은 20:35에 시작해 21:55에 마쳤다.",
+          "scheduleUrl": "https://www.youtubetheater.com/events/detail/katseye-1"
+        }
+      ],
+      "summary": {
+        "n": 3,
+        "actualMedianMin": 70,
+        "overAnnouncedMedianMin": null,
+        "confidence": "보통"
+      },
+      "upcomingAnnouncedMin": null,
+      "upcomingAnnouncedUrl": null
+    },
+    "CNBLUE": {
+      "samples": [
+        {
+          "date": "2023-10-08",
+          "venue": "서울 올림픽공원 올림픽홀",
+          "start": "17:00",
+          "announcedMin": 120,
+          "actualMin": 200,
+          "endTime": null,
+          "encore": "보도에 4곡 명시",
+          "sourceType": "언론",
+          "url": "https://www.osen.co.kr/article/G1112200053",
+          "evidence": "서울 공연은 앙코르까지 200분간 이어졌다. 마지막 회차 후기도 일치한다.",
+          "scheduleUrl": "https://www.ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=4732&mid=a20301010100",
+          "additionalUrls": [
+            "https://theqoo.net/square/2965010142?listStyle=viewer"
+          ]
+        }
+      ],
+      "summary": {
+        "n": 1,
+        "actualMedianMin": 200,
+        "overAnnouncedMedianMin": 80,
+        "confidence": "낮음"
+      },
+      "upcomingAnnouncedMin": 120,
+      "upcomingAnnouncedUrl": "https://ksponco.or.kr/olympicpark/eventInfo/eventInfoView.es?evtSeq=5187&mid=a20301010100"
+    }
+  }
+}

@@ -10,14 +10,19 @@ if not (HERE / "cache" / "trains.json").exists():
     subprocess.run([sys.executable, str(HERE / "steps" / "fetch_trains.py")], check=True, env={**__import__("os").environ, "PYTHONPATH": str(HERE)})
 if not (HERE / "cache" / "stations.json").exists():
     subprocess.run([sys.executable, str(HERE / "steps" / "fetch_stations.py")], check=True, env={**__import__("os").environ, "PYTHONPATH": str(HERE)})
-import core, geo_shops, transit, routes, profile_prep, meta
+import core, encore, geo_shops, transit, routes, profile_prep, meta
 from common import load_env, OUT
 v = core.build(); print("core", [(b["population"], b["meanHits60"], b["meanHitsNaive"]) for b in v["byPopulation"]])
+print("encore", encore.build())
 polys, size, n = geo_shops.build_geo(); print("geo", n, size)
 print("shops", geo_shops.build_shops(polys, load_env())[1])
 print("transit", len(transit.build()))
 print("routes", len(routes.build()["sets"]))
+import midway
+print("midway", midway.build())
 print("profiles", len(profile_prep.build()[0]))
+import age_levels
+print("ageLevels", age_levels.build()[0])
 meta.build()
 dst = HERE.parent / "public" / "data"
 if dst.parent.exists():

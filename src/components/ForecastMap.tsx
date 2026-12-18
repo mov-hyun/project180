@@ -17,7 +17,13 @@ const FLOW = "#e03131";
 const DASH = [[0, 4, 3], [0.5, 4, 2.5], [1, 4, 2], [1.5, 4, 1.5], [2, 4, 1], [2.5, 4, 0.5], [3, 4, 0], [0, 0.5, 3, 3.5], [0, 1, 3, 3], [0, 1.5, 3, 2.5], [0, 2, 3, 2], [0, 2.5, 3, 1.5], [0, 3, 3, 1], [0, 3.5, 3, 0.5]];
 const fillOf = (a: Area) => (a.weight === undefined ? LEVEL_COLOR[a.level] ?? "#d5d9e4" : (STEPS.find(([min]) => a.weight! >= min) ?? STEPS[2])[1]);
 
-export default function ForecastMap({ areas, outline = [], venue, pins = [], className = "h-72", onPin, rail }: {
+export default function ForecastMap({ areas, outline = [], venue, pins = [], className = "h-72", onPin, rail, heat, path, stops, tower, towerTop, towerMax, towerKey, towerInstant }: {
+  /** 3D 보기에서 진하게 칠하고 이름표를 붙일 동(예보 상위 5곳). 나머지는 옅게 세우고 마우스를 올리면 이름이 뜬다 */ towerTop?: string[];
+  /** 슬라이드바로 시간을 끄는 동안에는 0.6초 움직임 없이 바로 그 높이로 그린다 */ towerInstant?: boolean;
+  /** tower 값이 바뀌었는지 가리는 열쇠(공연·시간) */ towerKey?: string;
+  /** 시간별 3D 보기: 동 코드 → 그 시간의 증가분(건). 주면 지도를 기울이고 동네를 그 높이로 세운다 */ tower?: Record<string, number>; towerMax?: number;
+  /** 실제 음식점 좌표([위도, 경도]). 주면 몰린 자리를 번짐으로 그린다 */ heat?: [number, number][];
+  /** 귀가 경로([위도, 경도] 순서)와 이름표를 붙일 역 */ path?: [number, number][]; stops?: { lat: number; lng: number; label: string; tone?: "pick" | "end" }[];
   rail?: Rail; areas: Area[]; outline?: string[]; venue: { lat: number; lng: number; name: string }; pins?: Pin[]; className?: string; onPin?: (id: string) => void;
 }) {
   const el = useRef<HTMLDivElement>(null);
@@ -32,6 +38,7 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
     try {
       m = new maplibregl.Map({
         container: el.current, attributionControl: false, center: [venue.lng, venue.lat], zoom: 11.5, dragRotate: false, cooperativeGestures: true,
+        locale: { "CooperativeGesturesHandler.MobileHelpText": "두 손가락으로 지도를 움직이세요", "CooperativeGesturesHandler.WindowsHelpText": "Ctrl을 누른 채 스크롤하면 확대됩니다", "CooperativeGesturesHandler.MacHelpText": "⌘를 누른 채 스크롤하면 확대됩니다" },
         style: {
           version: 8,
           sources: { base: { type: "raster", tiles: ["https://tile.openstreetmap.org/{z}/{x}/{y}.png"], tileSize: 256, maxzoom: 19 } },
@@ -46,6 +53,16 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
         m.addSource("dongs", { type: "geojson", data: geo as never });
         m.addLayer({ id: "dong-line", type: "line", source: "dongs", paint: { "line-color": "#c4cad3", "line-width": 0.6, "line-opacity": 0.6 } });
         m.addLayer({ id: "dong-fill", type: "fill", source: "dongs", paint: { "fill-color": "rgba(0,0,0,0)", "fill-opacity": 0.72 } });
+        m.addSource("eats", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addLayer({ id: "eats-heat", type: "heatmap", source: "eats", maxzoom: 17, paint: {
+          "heatmap-weight": 1, "heatmap-intensity": ["interpolate", ["linear"], ["zoom"], 11, 0.25, 15, 0.9],
+          "heatmap-radius": ["interpolate", ["linear"], ["zoom"], 11, 6, 13, 14, 15, 26, 17, 44],
+          "heatmap-color": ["interpolate", ["linear"], ["heatmap-density"], 0, "rgba(124,92,214,0)", 0.2, "rgba(124,92,214,0.2)", 0.5, "rgba(124,92,214,0.42)", 1, "rgba(84,56,170,0.7)"],
+          "heatmap-opacity": 0.85 } });
+        m.addSource("path", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
+        m.addLayer({ id: "path-case", type: "line", source: "path", filter: ["==", ["geometry-type"], "LineString"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 7 } });
+        m.addLayer({ id: "path-line", type: "line", source: "path", filter: ["==", ["geometry-type"], "LineString"], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#0b7a70", "line-width": 4 } });
+        m.addLayer({ id: "path-stops", type: "circle", source: "path", filter: ["==", ["geometry-type"], "Point"], paint: { "circle-radius": 3, "circle-color": "#ffffff", "circle-stroke-color": "#0b7a70", "circle-stroke-width": 1.5 } });
         m.addSource("bus", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({ id: "bus-line", type: "line", source: "bus", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#2f9e6b", "line-width": 1.6, "line-opacity": 0.75, "line-dasharray": [1, 1.6] } });
         m.addLayer({ id: "bus-sel-case", type: "line", source: "bus", filter: ["==", ["get", "no"], ""], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 6.5 } });
@@ -61,6 +78,7 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
         m.addLayer({ id: "flow-line", type: "line", source: "flows", layout: { "line-cap": "butt", "line-join": "round" }, paint: { "line-color": FLOW, "line-opacity": 0.95, "line-width": ["get", "w"], "line-dasharray": [2, 1.4] } });
         m.addLayer({ id: "dong-top", type: "line", source: "dongs", paint: { "line-color": "rgba(0,0,0,0)", "line-width": 2 } });
         m.addLayer({ id: "dong-outline", type: "line", source: "dongs", paint: { "line-color": "rgba(0,0,0,0)", "line-width": 2, "line-dasharray": [2, 2] } });
+        m.addLayer({ id: "dong-tower", type: "fill-extrusion", source: "dongs", filter: ["in", ["get", "code"], ["literal", []]], paint: { "fill-extrusion-color": "#2468f2", "fill-extrusion-height": 0, "fill-extrusion-opacity": 0.86 } });
         setReady(true);
       } catch { setFailed(true); }
     });
@@ -158,6 +176,18 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
       const v = document.createElement("div");
       v.className = "venue-dot"; v.title = venue.name;
       markers.current.push(new maplibregl.Marker({ element: v }).setLngLat([venue.lng, venue.lat]).addTo(m));
+      const pth = path ?? [];
+      (m.getSource("path") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: pth.length > 1 ? [
+        { type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: pth.map(([la, ln]) => [ln, la]) } },
+        ...pth.map(([la, ln]) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [ln, la] } })),
+      ] : [] } as never);
+      for (const [la, ln] of pth) bounds.extend([ln, la]);
+      for (const s of stops ?? []) {
+        const d = document.createElement("div");
+        d.className = `tower-tag${s.tone === "pick" ? " path-pick" : s.tone === "end" ? " tower-tag-sub" : ""}`; d.textContent = s.label;
+        d.style.zIndex = "5";
+        markers.current.push(new maplibregl.Marker({ element: d, anchor: s.tone === "pick" ? "top" : "bottom", offset: [0, s.tone === "pick" ? 10 : -8] }).setLngLat([s.lng, s.lat]).addTo(m));
+      }
       for (const s of pins) {
         const d = document.createElement("button");
         d.className = `shop-dot${s.on === false ? " off" : ""}`; d.title = s.label; d.setAttribute("aria-label", s.label);
@@ -168,7 +198,127 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
       m.fitBounds(bounds, { padding: narrow ? { top: 56, bottom: 40, left: 36, right: 36 } : { top: 60, bottom: 44, left: 70, right: 70 }, maxZoom: pins.length ? 15 : 13, duration: 500 });
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ready, JSON.stringify(areas), JSON.stringify(outline), JSON.stringify(pins), venue.lat, venue.lng, rail?.key]);
+  }, [ready, JSON.stringify(areas), JSON.stringify(outline), JSON.stringify(pins), JSON.stringify(path), JSON.stringify(stops), venue.lat, venue.lng, rail?.key]);
+
+  // 실제 음식점이 몰린 자리
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    (m.getSource("eats") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: (heat ?? []).map(([lat, lng]) => ({ type: "Feature", properties: {}, geometry: { type: "Point", coordinates: [lng, lat] } })) } as never);
+  }, [ready, heat]);
+
+  // 시간별 3D: 동네를 그 시간의 증가분만큼 세우고, 시간이 바뀌면 0.6초 동안 오르내린다
+  const towerNow = useRef<Record<string, number>>({});
+  const towerOn = !!tower;
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready || !m.getLayer("dong-tower")) return;
+    m.easeTo({ pitch: towerOn ? 56 : 0, bearing: towerOn ? -16 : 0, duration: 700 });
+    if (!towerOn) return;
+    // 3D 보기: 끌면 잡은 쪽이 손을 따라 돈다(좌우: 회전, 위아래: 기울기). 목표 각도를 매 프레임 조금씩 따라가 부드럽게 멈춘다.
+    // Shift 또는 오른쪽 버튼으로 끌면 지도를 옮기고, 두 번 누르면 처음 방향으로 돌아간다. 터치는 두 손가락으로 돌린다
+    const c = m.getCanvasContainer();
+    const HOME = { pitch: 56, bearing: -16 };
+    let last: [number, number] | null = null, pan = false, raf = 0;
+    let tb = HOME.bearing, tp = HOME.pitch;   // 목표 방향·기울기
+    const tick = () => {
+      raf = 0;
+      const b = m.getBearing(), p = m.getPitch();
+      const db = ((tb - b + 540) % 360) - 180, dp = tp - p;
+      if (Math.abs(db) < 0.05 && Math.abs(dp) < 0.05) { if (last) raf = requestAnimationFrame(tick); return; }
+      m.jumpTo({ bearing: b + db * 0.22, pitch: p + dp * 0.22 });
+      raf = requestAnimationFrame(tick);
+    };
+    const down = (e: MouseEvent) => {
+      if (e.button !== 0 && e.button !== 2) return;
+      pan = e.button === 2 || e.shiftKey;
+      last = [e.clientX, e.clientY]; m.stop(); tb = m.getBearing(); tp = m.getPitch();
+      c.style.cursor = "grabbing"; e.preventDefault();
+    };
+    const move = (e: MouseEvent) => {
+      if (!last) return;
+      const dx = e.clientX - last[0], dy = e.clientY - last[1];
+      last = [e.clientX, e.clientY];
+      if (pan) { m.panBy([-dx, -dy], { animate: false }); return; }
+      // 비스듬히 끌 때 화면이 출렁이지 않게, 거의 가로로 끄는 동안에는 기울기를 건드리지 않는다
+      tb += dx * 0.35;
+      if (Math.abs(dy) > Math.abs(dx) * 0.6) tp = Math.min(68, Math.max(20, tp - dy * 0.3));
+      if (!raf) raf = requestAnimationFrame(tick);
+    };
+    const up = () => { last = null; c.style.cursor = "grab"; };
+    const home = (e: MouseEvent) => { e.preventDefault(); tb = HOME.bearing; tp = HOME.pitch; m.easeTo({ ...HOME, center: [venue.lng, venue.lat], duration: 500 }); };
+    const noMenu = (e: Event) => e.preventDefault();
+    m.dragPan.disable(); m.doubleClickZoom.disable(); m.touchZoomRotate.enableRotation(); m.touchPitch.enable(); m.setMaxPitch(68);
+    c.style.cursor = "grab";
+    c.addEventListener("mousedown", down); c.addEventListener("dblclick", home); c.addEventListener("contextmenu", noMenu);
+    window.addEventListener("mousemove", move); window.addEventListener("mouseup", up);
+    return () => {
+      cancelAnimationFrame(raf);
+      c.removeEventListener("mousedown", down); c.removeEventListener("dblclick", home); c.removeEventListener("contextmenu", noMenu);
+      window.removeEventListener("mousemove", move); window.removeEventListener("mouseup", up);
+      c.style.cursor = ""; m.dragPan.enable(); m.doubleClickZoom.enable(); m.touchZoomRotate.disableRotation(); m.touchPitch.disable();
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, towerOn]);
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready || !m.getLayer("dong-tower")) return;
+    const from = { ...towerNow.current }, to = tower ?? {};
+    const keys = [...new Set([...Object.keys(from), ...Object.keys(to)])];
+    const mx = Math.max(towerMax ?? 1, 1), H = 3200;
+    const top = new Set(towerTop ?? Object.keys(to));
+    m.setFilter("dong-tower", ["in", ["get", "code"], ["literal", keys]]);
+    const draw = (t: number) => {
+      const cur: Record<string, number> = {};
+      for (const k of keys) cur[k] = Math.max(0, (from[k] ?? 0) + ((to[k] ?? 0) - (from[k] ?? 0)) * t);
+      towerNow.current = cur;
+      if (!keys.length) return;
+      m.setPaintProperty("dong-tower", "fill-extrusion-height", ["match", ["get", "code"], ...keys.flatMap((k) => [k, (cur[k] / mx) * H]), 0] as never);
+      m.setPaintProperty("dong-tower", "fill-extrusion-color", ["match", ["get", "code"], ...keys.flatMap((k) => [k, top.has(k) ? "#2468f2" : "#b7c6e0"]), "#b7c6e0"] as never);
+    };
+    // 높은 동네 위에 이름과 그 시간의 증가분을 띄운다(기둥 꼭대기 높이만큼 위로 올려 붙인다)
+    const tags: { mk: Marker; lat: number; h: number }[] = [];
+    const lift = (lat: number, h: number): [number, number] => [0, -(h / ((Math.cos((lat * Math.PI) / 180) * 40075016.686) / (512 * 2 ** m.getZoom()))) * Math.sin((m.getPitch() * Math.PI) / 180) - 4];
+    const relift = () => tags.forEach((x) => x.mk.setOffset(lift(x.lat, x.h)));
+    let alive = true;
+    if (tower) loadGeo().then((geo) => {
+      if (!alive || map.current !== m) return;
+      const by = new Map(geo.features.map((f) => [f.properties.code, f.properties]));
+      const narrow = (el.current?.clientWidth ?? 600) < 520;
+      for (const [k, v] of Object.entries(to).filter(([k, v]) => top.has(k) && v >= 10).sort((a, b) => b[1] - a[1]).slice(0, narrow ? 4 : 5)) {
+        const g = by.get(k);
+        if (!g) continue;
+        const d = document.createElement("div");
+        d.className = "tower-tag";
+        d.innerHTML = `${g.name} <b>+${Math.round(v).toLocaleString("ko-KR")}</b>`;
+        const h = (v / mx) * H;
+        tags.push({ mk: new maplibregl.Marker({ element: d, anchor: "bottom", offset: lift(g.cy, h) }).setLngLat([g.cx, g.cy]).addTo(m), lat: g.cy, h });
+      }
+    });
+    m.on("move", relift);
+    // 이름표가 없는 기둥(6~10위)은 마우스를 올리거나 누르면 이름과 그 시간의 증가분이 뜬다
+    let tip: Marker | null = null;
+    const hover = (e: maplibregl.MapLayerMouseEvent) => {
+      const p = e.features?.[0]?.properties as { code?: string; name?: string } | undefined;
+      tip?.remove(); tip = null;
+      if (!p?.code || top.has(p.code) || !p.name) return;
+      const d = document.createElement("div");
+      d.className = "tower-tag tower-tag-sub";
+      d.innerHTML = `${p.name} <b>+${Math.round(towerNow.current[p.code] ?? 0).toLocaleString("ko-KR")}</b>`;
+      tip = new maplibregl.Marker({ element: d, anchor: "bottom", offset: [0, -14] }).setLngLat(e.lngLat).addTo(m);
+    };
+    const leave = () => { tip?.remove(); tip = null; };
+    m.on("mousemove", "dong-tower", hover); m.on("click", "dong-tower", hover); m.on("mouseleave", "dong-tower", leave);
+    const clear = () => { alive = false; m.off("move", relift); m.off("mousemove", "dong-tower", hover); m.off("click", "dong-tower", hover); m.off("mouseleave", "dong-tower", leave); leave(); tags.forEach((x) => x.mk.remove()); };
+    // 3D를 끄면 기둥이 다 내려간 뒤 층을 비운다(높이 0인 면이 평면 지도에 색으로 남지 않게)
+    const done = () => { if (!tower) { towerNow.current = {}; m.setFilter("dong-tower", ["in", ["get", "code"], ["literal", []]]); } };
+    if (towerInstant || window.matchMedia("(prefers-reduced-motion: reduce)").matches) { draw(1); done(); return clear; }
+    const t0 = performance.now(); let raf = 0;
+    const step = (now: number) => { const t = Math.min(1, (now - t0) / 600); draw(1 - (1 - t) ** 3); if (t < 1) raf = requestAnimationFrame(step); else done(); };
+    raf = requestAnimationFrame(step);
+    return () => { cancelAnimationFrame(raf); clear(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, towerOn, towerKey]);
 
   // 고른 버스 노선만 굵게 그리고 번호를 붙인다
   useEffect(() => {
@@ -202,10 +352,16 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
   }, [ready, rail?.key]);
 
   return (
-    <div className={`relative overflow-hidden rounded-[22px] bg-night-3 ${className}`}>
+    <div className={`relative overflow-hidden rounded-[22px] bg-night-3 ${towerOn ? "tower-on" : ""} ${className}`}>
       <div ref={el} className="h-full w-full" />
       {failed && <p className="absolute inset-0 flex items-center justify-center p-4 text-center text-[14px] text-ink-2">지도를 불러오지 못했습니다. 아래 목록으로 확인해 주세요.</p>}
       <p className="pointer-events-none absolute left-3 top-3 flex items-center gap-1.5 rounded-full bg-white/95 px-3 py-1.5 text-[12px] font-bold text-navy shadow"><i className="inline-block h-3 w-3 rounded-full border-2 border-white bg-navy shadow" />{venue.name}</p>
+      {!failed && (
+        <div className="absolute right-3 top-3 flex flex-col overflow-hidden rounded-xl bg-white/95 shadow">
+          <button type="button" aria-label="지도 확대" onClick={() => map.current?.zoomIn()} className="flex h-10 w-10 items-center justify-center text-[20px] font-bold leading-none text-ink hover:bg-night-3">+</button>
+          <button type="button" aria-label="지도 축소" onClick={() => map.current?.zoomOut()} className="flex h-10 w-10 items-center justify-center border-t border-line text-[20px] font-bold leading-none text-ink hover:bg-night-3">−</button>
+        </div>
+      )}
       <p className="pointer-events-none absolute bottom-1 right-2 text-[10px] text-ink-3">© OpenStreetMap · 행정동 경계 vuski/admdongkor</p>
     </div>
   );

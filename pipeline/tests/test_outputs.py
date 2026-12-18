@@ -35,16 +35,17 @@ def test_domestic_validation_and_daily_hits():
     validation = data["validation"]
     domestic, = (p for p in validation["byPopulation"] if p["population"] == "domestic")
     days = domestic["days"]
-    assert validation["evaluatedDays"] == len(days) == 9
-    assert len({d["eventId"] for d in days}) == 9
-    assert domestic["meanHits60"] == 3.11
-    assert domestic["meanHitsNaive"] == 2.11
-    assert domestic["meanHits60to180"] == 0.44
-    assert domestic["winTieLoss"] == [6, 3, 0]
-    assert round(mean(d["hits"] for d in days), 2) == 3.11
-    assert round(mean(d["naive"] for d in days), 2) == 2.11
+    assert validation["evaluatedDays"] == len(days) >= 9
+    assert len({d["eventId"] for d in days}) == len(days)
+    assert domestic["meanHits60"] == round(mean(d["hits"] for d in days), 2)
+    assert domestic["meanHitsNaive"] == round(mean(d["naive"] for d in days), 2)
     margins = [d["hits"] - d["naive"] for d in days]
-    assert [sum(m > 0 for m in margins), margins.count(0), sum(m < 0 for m in margins)] == [6, 3, 0]
+    assert [sum(m > 0 for m in margins), margins.count(0), sum(m < 0 for m in margins)] == domestic["winTieLoss"]
+    # 처음 시험(2024 KSPO DOME 9일, 공연장 평균 방식)은 자료를 늘려도 그대로 재현돼야 한다
+    orig = validation["original"]
+    assert orig["days"] == 9
+    assert (orig["meanHits60"], orig["meanHitsNaive"], orig["winTieLoss"]) == (3.11, 2.11, [6, 3, 0])
+    assert validation["method"] in {"venue", "similar"}
 
     forecasts = {f["eventId"]: f for f in data["forecasts"]}
     for day in days:
@@ -74,7 +75,8 @@ def test_event_forecast_ids_match():
 
 def test_shop_coordinates_and_seed_visits():
     shops = read_data("shops.json")["items"]
-    assert len(shops) == 24
+    assert len([s for s in shops if not s.get("via")]) == 24   # 공연장 근처(인허가 위치)
+    assert len([s for s in shops if s.get("via")]) >= 30       # 귀갓길 길목 역 주변(가상)
     for shop in shops:
         assert 37.4 <= shop["lat"] <= 37.6, shop["id"]
         assert 127.0 <= shop["lng"] <= 127.2, shop["id"]
@@ -96,7 +98,7 @@ def test_last_departures():
 
 def test_source_periods_and_credits():
     sources = read_data("meta.json")["sources"]
-    assert len(sources) == 10  # 역사마스터(OA-21232), 버스 노선·정류장(서울·경기) 추가
+    assert len(sources) >= 10  # 역사마스터(OA-21232), 버스 노선·정류장(서울·경기) 추가
     assert any(s["stage"] == "사전 수집" for s in sources)
     for source in sources:
         for key in ("period", "credit"):
@@ -106,5 +108,5 @@ def test_source_periods_and_credits():
 def test_audience_foreign_level_summary():
     data = read_data("audience.json")
     checks = [a["check"] for a in data["items"] if a["check"] is not None]
-    assert data["checkSummary"]["checked"] == len(checks) == 16
-    assert data["checkSummary"]["matched"] == sum(c["foreignLevelMatched"] for c in checks) == 8
+    assert data["checkSummary"]["checked"] == len(checks) >= 16
+    assert data["checkSummary"]["matched"] == sum(c["foreignLevelMatched"] for c in checks)

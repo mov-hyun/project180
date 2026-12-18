@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getForecasts, getPrep, getShops } from "@/lib/server-data";
-import { Section, Stat, Tag } from "@/components/ui";
+import { Facts, Section, Stat, Tag } from "@/components/ui";
+import ImpactCalc from "@/components/ImpactCalc";
 
 export const metadata = { title: "이렇게 씁니다 — 프로젝트180" };
 const POLICIES = [
@@ -14,10 +15,22 @@ export default function Page() {
   const shops = getShops();
   const open = Object.values(shops.pilotArea.stats).reduce((a, s) => a + s.openCount, 0);
   const night = getPrep().dongStats;
+  // 가정 계산의 바탕: 다가오는 KSPO DOME 공연의 예보에서 공연 뒤 두 시간(첫 한 시간 + 그다음 한 시간) 증가분
+  const fc = getForecasts().forecasts.find((x) => x.eventId.startsWith("kspo-2026") && x.hourly);
+  const two = (codes: string[]) => codes.reduce((a, c) => a + Math.max(0, fc?.hourly?.[c]?.[1] ?? 0) + Math.max(0, fc?.hourly?.[c]?.[2] ?? 0), 0);
+  const base = [
+    { key: "pilot", label: "방이1·2동", trips: two(["11710561", "11710562"]) },
+    { key: "top5", label: "예보 상위 5곳", trips: two((fc?.predicted ?? []).map((x) => x.dong)) },
+    { key: "all", label: "공연장을 떠나는 전체", trips: (fc?.outflow ?? []).filter((o) => o.offset === 0 || o.offset === 1).reduce((a, o) => a + Math.max(0, o.value), 0) },
+  ];
   return (
     <div className="mx-auto max-w-3xl">
-      <h1 className="text-[22px] font-black leading-9 tracking-tight">누가, 어떻게 쓰나요</h1>
+      <h1 className="text-[22px] font-extrabold leading-9 tracking-tight">누가, 어떻게 쓰나요</h1>
       <p className="mt-2 text-[15px] text-ink-2">프로젝트180은 새 앱을 깔게 하지 않습니다. 상인은 문자, 관객은 링크 한 장, 자치구·공연장은 리포트 한 장을 받습니다.</p>
+
+      <Section title="공연 한 번에 골목 매출이 얼마나 늘 수 있나" sub="가정을 바꿔 가며 계산해 보세요 · 자치구·공연장이 도입 효과를 가늠하는 용도">
+        <ImpactCalc base={base} venue="KSPO DOME" />
+      </Section>
 
       <Section title="왜 ‘반경 1km·종료 시각 푸시’가 아닌가">
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -26,7 +39,11 @@ export default function Page() {
           <Stat label="방이1·2동 영업 음식점" value={open.toLocaleString()} unit="곳" note="송파구 인허가" />
           <Stat label="오륜동 21~24시 매출" value={((night["11710566"]?.foodNightShare ?? 0) * 100).toFixed(1)} unit="%" note={`방이2동 ${Math.round((night["11710562"]?.foodNightShare ?? 0) * 100)}%`} />
         </div>
-        <p className="mt-2 text-[14px] leading-6 text-ink-2">2024년 KSPO DOME 공연일의 생활이동을 보면 관객은 공연장 반경에 고르게 퍼지지 않고 귀갓길 생활권(방이·수서·반포)으로 향하며, 늘어난 이동은 종료 후 두 시간 안에 몰리고, 어디로 가는지는 첫 한 시간이 가장 잘 맞습니다. 종료 시각에 보내는 알림은 상인이 재료와 인력을 준비하기엔 늦습니다. 그래서 <b className="text-ink">사흘 전</b>에, <b className="text-ink">권역과 시간</b>을 알립니다.</p>
+        <Facts className="mt-3" items={[
+          ["관객이 향하는 곳", "귀갓길 생활권", "방이·수서·반포 · 반경에 고르게 퍼지지 않음"],
+          ["몰리는 시간", "끝난 뒤 두 시간", "방향은 첫 한 시간이 가장 잘 맞음"],
+          ["그래서", "사흘 전 · 권역과 시간", "종료 시각 알림은 재료·인력 준비에 늦음", true],
+        ]} />
       </Section>
 
       <Section title="다른 곳의 자료도 같은 방향입니다" sub="원문에서 숫자를 직접 확인했습니다">
@@ -37,7 +54,7 @@ export default function Page() {
             ["왜 귀갓길 시간인가", "77%", "런던 시민의 77%는 집에 가는 방법이 어디로 갈지를 정한다고 답했고, 88%는 대중교통이 다니는 걸 알고 더 늦게까지 머문 적이 있습니다.", "런던교통공사 Commissioner’s report, 2026년 12월", "https://tfl.gov.uk/api/document/commissionersreportdecember2026.pdf?id=b4205c19-5ca0-4b97-bd4c-0b6d3e204343&type=document"],
           ] as [string, string, string, string, string][]).map(([q, n, t, src, url]) => (
             <li key={q} className="card flex items-start gap-4 p-5">
-              <span className="num w-[92px] shrink-0 text-[22px] font-black leading-8 text-navy">{n}</span>
+              <span className="num w-[92px] shrink-0 text-[22px] font-extrabold leading-8 text-navy">{n}</span>
               <span><b className="text-[15px]">{q}</b><span className="mt-1 block text-[14px] leading-6 text-ink-2">{t}</span><a href={url} target="_blank" rel="noreferrer" className="mt-1.5 block text-[12px] leading-5 text-ink-3 underline">{src}</a></span>
             </li>
           ))}

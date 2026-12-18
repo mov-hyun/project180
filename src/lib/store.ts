@@ -1,7 +1,7 @@
 "use client";
 import { useSyncExternalStore } from "react";
 
-export type Reg = { eventId: string; shopId: string; extendedUntil: string; takeoutQty: number; specialMenu: string; price: string; foreignMenu: boolean; minPeople?: number; /** 공연 티켓을 보여 주면 주는 것 */ ticketSet?: string; /** 사장님이 올린 음식 사진(줄인 JPEG data URL, 이 기기에만 저장) */ photo?: string; at: number };
+export type Reg = { eventId: string; shopId: string; extendedUntil: string; takeoutQty: number; specialMenu: string; /** 대표 메뉴 가격대 */ price: string; /** 대표 메뉴 */ mainMenu?: string; foreignMenu: boolean; minPeople?: number; /** 공연 티켓을 보여 주면 주는 것 */ ticketSet?: string; /** 사장님이 올린 음식 사진(줄인 JPEG data URL, 이 기기에만 저장) */ photo?: string; at: number };
 export type Sel = { id: string; code: string; eventId: string; shopId: string; home: string; mode: "식사" | "포장"; people?: number; arriveAt?: number; at: number; visitedAt?: number };
 export type Visit = { id: string; eventId: string; shopId: string; selId: string | null; at: number };
 export type State = { v: 1; eventId?: string; shopId?: string; home?: string; /** 지하철이 아닌 귀가 수단: 타는 곳과 차 시각(분, 자정 넘으면 1440+) */ via?: { mode: "train" | "express" | "bus"; hub: string; dep?: number }; dong?: string; alertDongs?: string[]; regs: Reg[]; sels: Sel[]; visits: Visit[] };

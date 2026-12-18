@@ -49,3 +49,17 @@ next-env.d.ts
 /pipeline/cache/live/collector.pid
 __pycache__/
 .pytest_cache/
+
+# 본선에서 추가로 받은 생활이동 추출본(원자료, 약 380MB): fetch_od.py로 다시 받는다. 행사 목록 CSV는 남긴다
+/pipeline/cache/od_extra/od_relevant_*
+
+# 범위 밖 실험 코드(검토하지 않음, 화면에서 쓰지 않음)
+/pipeline/contextual/
+/pipeline/cache/contextual/
+/pipeline/tests/test_contextual.py
+/pipeline/tests/test_expanded.py
+/pipeline/out/event_context.json
+
+# 음식점 인허가 원자료(받아 온 응답 모음): eats.py로 다시 받는다
+/pipeline/cache/eats_raw*.json
+/pipeline/cache/od_extra/*.part

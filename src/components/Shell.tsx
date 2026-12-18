@@ -3,6 +3,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { actions, isPersistent, useMounted } from "@/lib/store";
 import { Icon } from "./ui";
+import Translate from "./Translate";
 
 const TABS = [
   { href: "/", label: "예보", icon: "forecast" },
@@ -18,7 +19,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
   return (
     <div className="mx-auto min-h-dvh max-w-5xl">
       <header className="no-print flex items-center justify-between px-5 pt-4">
-        <Link href="/" className="text-[17px] font-black tracking-tight text-ink">프로젝트<span className="text-navy">180</span></Link>
+        <Link href="/" className="text-[17px] font-extrabold tracking-tight text-ink">프로젝트<span className="text-navy">180</span></Link>
         <nav className="hidden items-center gap-1 sm:flex" aria-label="역할 전환">
           {TABS.map((t) => (
             <Link key={t.href} href={t.href} aria-current={isOn(t.href) ? "page" : undefined}
@@ -27,9 +28,10 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             </Link>
           ))}
         </nav>
-        <nav className="flex items-center gap-3 text-[13px] font-semibold text-ink-3">
+        <nav className="flex flex-wrap items-center justify-end gap-x-3 text-[13px] font-semibold text-ink-3">
           <Link href="/policy" className={`py-2.5 ${path === "/policy" ? "text-navy underline" : ""}`}>활용 방법</Link>
           <Link href="/data" className={`py-2.5 ${path === "/data" ? "text-navy underline" : ""}`}>데이터 출처</Link>
+          <Translate />
         </nav>
       </header>
       {mounted && !isPersistent() && <p className="no-print mx-5 mt-3 rounded-xl bg-[#e9f1fe] px-4 py-2 text-[13px] text-ink">이 브라우저는 저장이 막혀 있어, 새로고침하면 입력한 내용이 사라집니다.</p>}
@@ -44,7 +46,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         {TABS.map((t) => (
           <Link key={t.href} href={t.href} aria-current={isOn(t.href) ? "page" : undefined} className={`flex min-h-[64px] flex-col items-center justify-center gap-0.5 ${isOn(t.href) ? "text-ink" : "text-ink-3"}`}>
             <span className="flex h-9 w-14 items-center justify-center"><Icon name={t.icon} size={30} className={isOn(t.href) ? "" : "opacity-60 grayscale"} /></span>
-            <span className={`text-[12px] leading-4 ${isOn(t.href) ? "font-black" : "font-semibold"}`}>{t.label}</span>
+            <span className={`text-[12px] leading-4 ${isOn(t.href) ? "font-extrabold" : "font-semibold"}`}>{t.label}</span>
           </Link>
         ))}
       </nav>
