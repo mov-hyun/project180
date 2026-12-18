@@ -45,9 +45,11 @@ export type RouteSet = {
   /** [역, 다음 역, 호선, 지나가는 이동] */ segs: [string, string, number, number][];
   /** 역 → [지나가는 이동, 내리는 이동] */ stops: Record<string, [number, number]>;
   dongs: Record<string, RouteDong>;
+  /** 공연장 앞에서 타는 버스와, 15정거장 안에 서는 동네(예상 이동 큰 순) */
+  bus: { no: string; type: string; stop: string; walkMin: number; dongs: { dong: string; name: string; stops: number; value: number }[] }[];
   along: { dong: string; name: string; gu: string; pass: number; alight: number; stations: string[] }[];
 };
-export type Routes = { notice: string; source: string; /** 역 → [위도, 경도] */ stations: Record<string, [number, number]>; sets: Record<string, RouteSet>; byEvent: Record<string, string>; /** 공연장 앞을 지나는 시내버스 노선(공연장 7km 안, [위도, 경도]) */ bus: Record<string, { routes: string[]; lines: [number, number][][] }> };
+export type Routes = { notice: string; source: string; /** 역 → [위도, 경도] */ stations: Record<string, [number, number]>; sets: Record<string, RouteSet>; byEvent: Record<string, string>; /** 공연장 앞을 지나는 시내버스 노선(공연장 7km 안, [위도, 경도]) */ bus: Record<string, { no: string; lines: [number, number][][]; label: [number, number] | null }[]> };
 export type ShopsFile = {
   notice: string; items: Shop[];
   pilotArea: { dongs: Record<string, string>; stats: Record<string, { dongName: string; openCount: number; byCategory: Record<string, number> }>; stations: Station[]; source: string; fetchedAt: string };

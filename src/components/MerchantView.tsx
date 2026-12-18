@@ -1,9 +1,9 @@
 "use client";
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import type { Audience, Ev, Forecast, Prep, Routes, Shop } from "@/lib/types";
-import { dday, endMin, fmtMult, kClock, kDate, kHour, mult } from "@/lib/calc";
+import { dday, endMin, fmtMin, fmtMult, kClock, kDate, kHour, mult } from "@/lib/calc";
 import { aggregate } from "@/lib/agg";
 import { actions, useMounted, useStore } from "@/lib/store";
 import DemoSteps from "./DemoSteps";
@@ -78,6 +78,13 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
   const [editing, setEditing] = useState(false);
   const [more, setMore] = useState(false);
 
+  // 고른 공연이 가로 목록 안에서 보이게 옆으로만 민다(화면 세로 위치는 건드리지 않는다)
+  const strip = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = strip.current, el = box?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (box && el) box.scrollLeft = el.offsetLeft - 16;
+  }, [cur?.ev.id, dong.code]);
+
   if (!cur) return <p className="card p-5">이 동네로 관객이 향하는 공연이 아직 없습니다.</p>;
   const { ev, f, score, along } = cur;
   const way = routeOf(ev.id)?.dongs[dong.code];
@@ -118,6 +125,22 @@ export default function MerchantView({ events, forecasts, audience, prep, shops,
           ))}
         </div>
         <p className="mt-1.5 flex flex-wrap gap-x-3 text-[12px] text-ink-3"><span><i className="mr-1 inline-block h-2 w-2 rounded-full bg-ink-3" aria-hidden />관객이 향하는 동네</span><span><i className="mr-1 inline-block h-2 w-2 rounded-full border border-ink-3" aria-hidden />지나가는 길목</span><span className="text-ink-2">{dong.name}: {dong.pass ? "관객이 지나가는 밤" : "공연 있는 밤"} {dong.nights}일</span></p>
+      </div>
+      <div className="mt-3">
+        <p className="label">공연 고르기 <span className="font-semibold text-ink-3">· {dong.name}{dong.pass ? "을 관객이 지나가는" : "으로 관객이 향하는"} 밤 {nights.length}번</span></p>
+        <div ref={strip} className="relative -mx-4 mt-1.5 flex snap-x gap-2 overflow-x-auto px-4 pb-1.5" role="group" aria-label="공연">
+          {nights.map((x) => {
+            const on = x.ev.id === ev.id;
+            return (
+              <button key={x.ev.id} type="button" aria-pressed={on} onClick={() => { actions.set({ eventId: x.ev.id }); resetForm(); }}
+                className="w-[156px] shrink-0 snap-start rounded-2xl bg-night-3 px-3.5 py-3 text-left aria-pressed:bg-navy aria-pressed:text-white">
+                <span className="num block text-[13px] font-bold">{kDate(x.ev.date, x.ev.weekday)}</span>
+                <span className="mt-0.5 block truncate text-[15px] font-extrabold">{x.ev.artist}</span>
+                <span className={`num mt-0.5 block truncate text-[12px] ${on ? "text-white/80" : "text-ink-3"}`}>{x.ev.start}~{fmtMin(endMin(x.ev))} · {x.ev.venue}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
       {isPilot && shop && (
         <label className="mt-3 block">

@@ -6,7 +6,7 @@ import { LEVEL_COLOR, LINE_COLOR, STEPS } from "./ui";
 
 export type Area = { dong: string; name: string; level: string; rank: number; weight?: number; note?: string; /** rail이면 노선 경로로 그리므로 점선 화살표를 생략 */ via?: "walk" | "rail" };
 /** 지하철 경로: 구간 [역, 다음 역, 호선, 지나가는 이동], 역 좌표 [위도, 경도], 이름을 적을 역 */
-export type Rail = { key: string; stations: Record<string, [number, number]>; segs: [string, string, number, number][]; stops: Record<string, [number, number]>; labels: string[]; /** 시내버스 노선 [위도, 경도] */ bus?: [number, number][][] };
+export type Rail = { key: string; stations: Record<string, [number, number]>; segs: [string, string, number, number][]; stops: Record<string, [number, number]>; labels: string[]; /** 시내버스 노선 [위도, 경도]. busSel 노선은 굵게 그리고 번호를 붙인다 */ bus?: { no: string; lines: [number, number][][]; label: [number, number] | null }[]; busSel?: string };
 export type Pin = { lat: number; lng: number; label: string; on?: boolean; id?: string };
 type Geo = { features: { properties: { code: string; name: string; gu: string; cx: number; cy: number } }[] };
 let geoCache: Promise<Geo> | null = null;
@@ -48,6 +48,8 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
         m.addLayer({ id: "dong-fill", type: "fill", source: "dongs", paint: { "fill-color": "rgba(0,0,0,0)", "fill-opacity": 0.72 } });
         m.addSource("bus", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({ id: "bus-line", type: "line", source: "bus", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#2f9e6b", "line-width": 1.6, "line-opacity": 0.75, "line-dasharray": [1, 1.6] } });
+        m.addLayer({ id: "bus-sel-case", type: "line", source: "bus", filter: ["==", ["get", "no"], ""], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": 6.5 } });
+        m.addLayer({ id: "bus-sel", type: "line", source: "bus", filter: ["==", ["get", "no"], ""], layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#2f9e6b", "line-width": 3.5 } });
         m.addSource("rail", { type: "geojson", data: { type: "FeatureCollection", features: [] } });
         m.addLayer({ id: "rail-case", type: "line", source: "rail", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": "#ffffff", "line-width": ["+", ["get", "w"], 3], "line-opacity": 0.95 } });
         m.addLayer({ id: "rail-line", type: "line", source: "rail", layout: { "line-cap": "round", "line-join": "round" }, paint: { "line-color": ["get", "c"], "line-width": ["get", "w"] } });
@@ -106,7 +108,7 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
       const pt = (name: string) => { const q = rail?.stations[name]; return q ? [q[1], q[0]] : null; };
       (m.getSource("rail") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: [...segs].reverse().flatMap(([a, b, ln, fl]) => { const A = pt(a), B = pt(b); return A && B ? [{ type: "Feature", properties: { c: LINE_COLOR[ln] ?? "#6b7684", w: narrow ? 1.2 + (6 * fl) / maxF : 1.5 + (9 * fl) / maxF }, geometry: { type: "LineString", coordinates: [A, B] } }] : []; }) } as never);
       (m.getSource("rail-stops") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: Object.entries(rail?.stops ?? {}).flatMap(([name, [pass, off]]) => { const P = pt(name); return P && pass + off >= maxF * (narrow ? 0.25 : 0.04) ? [{ type: "Feature", properties: { r: (narrow ? 1.6 : 2.2) + ((narrow ? 2 : 3) * (pass + off)) / maxF }, geometry: { type: "Point", coordinates: P } }] : []; }) } as never);
-      (m.getSource("bus") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: (rail?.bus ?? []).map((l) => ({ type: "Feature", properties: {}, geometry: { type: "LineString", coordinates: l.map(([la, lo]) => [lo, la]) } })) } as never);
+      (m.getSource("bus") as maplibregl.GeoJSONSource | undefined)?.setData({ type: "FeatureCollection", features: (rail?.bus ?? []).flatMap((b) => b.lines.map((l) => ({ type: "Feature", properties: { no: b.no }, geometry: { type: "LineString", coordinates: l.map(([la, lo]) => [lo, la]) } }))) } as never);
       // 방향 표시: 많이 지나가는 구간을 출발역부터 이어 붙여 그 위에 흐르는 점선을 얹고, 끝에 화살촉을 단다
       const next = new Map<string, [string, number, number][]>(), hasIn = new Set<string>();
       for (const [a, b, ln, fl] of segs) { if (fl < maxF * 0.1 || !pt(a) || !pt(b)) continue; next.set(a, [...(next.get(a) ?? []), [b, ln, fl]]); hasIn.add(b); }
@@ -167,6 +169,22 @@ export default function ForecastMap({ areas, outline = [], venue, pins = [], cla
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready, JSON.stringify(areas), JSON.stringify(outline), JSON.stringify(pins), venue.lat, venue.lng, rail?.key]);
+
+  // 고른 버스 노선만 굵게 그리고 번호를 붙인다
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready || !m.getLayer("bus-sel")) return;
+    const sel = rail?.bus?.find((b) => b.no === rail.busSel);
+    m.setFilter("bus-sel", ["==", ["get", "no"], sel?.no ?? ""]);
+    m.setFilter("bus-sel-case", ["==", ["get", "no"], sel?.no ?? ""]);
+    const at = sel?.label ?? sel?.lines[0]?.[Math.floor((sel.lines[0].length - 1) / 2)];
+    if (!sel || !at) return;
+    const d = document.createElement("div");
+    d.className = "bus-label"; d.textContent = `${sel.no}번`;
+    const mk = new maplibregl.Marker({ element: d }).setLngLat([at[1], at[0]]).addTo(m);
+    return () => { mk.remove(); };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ready, rail?.key, rail?.busSel]);
 
   // 점선을 흘려보낸다(움직임 줄이기 설정이면 멈춘 점선)
   useEffect(() => {

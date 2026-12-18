@@ -35,6 +35,7 @@ export default function ForecastView({ events, forecasts, validation, audience, 
   const { ev, now, setEvent } = useEvent(events);
   const [mode, setMode] = useState<Mode>("pred");
   const [moreAlong, setMoreAlong] = useState(false);
+  const [busPick, setBusPick] = useState<string>();
   const f = forecasts.find((x) => x.eventId === ev.id);
   const a = audience.find((x) => x.eventId === ev.id);
   const v = validation.byPopulation.find((b) => b.population === "domestic")!;
@@ -46,6 +47,8 @@ export default function ForecastView({ events, forecasts, validation, audience, 
   const rows = m === "pred" ? f.predicted : m === "actual" ? f.actual ?? [] : naiveRows;
   // 지하철 경로는 예보(예상 이동)로 만든 것이라 예보 보기에서만 그린다
   const rt = m === "pred" ? routes.sets[routes.byEvent[ev.id]] : undefined;
+  const buses = (rt?.bus ?? []).filter((b) => b.dongs.length > 0);
+  const bus = buses.find((b) => b.no === busPick) ?? buses[0];
   const actualSet = new Set((f.actual ?? []).map((x) => x.dong));
   const top = f.predicted[0];
   const d = now ? dday(ev.date, now) : null;
@@ -95,7 +98,7 @@ export default function ForecastView({ events, forecasts, validation, audience, 
           </div>
         )}
         <div className="card overflow-hidden lg:grid lg:grid-cols-[1.3fr_1fr]">
-          <ForecastMap rail={rt ? { key: `${routes.byEvent[ev.id]}`, stations: routes.stations, segs: rt.segs, stops: rt.stops, bus: routes.bus[ev.venue]?.lines, labels: [...new Set([...rt.branches.slice(0, 3).flatMap((b) => [b.board, b.toward[0]]), ...rows.flatMap((p) => (rt.dongs[p.dong]?.station ? [rt.dongs[p.dong].station!] : []))])].slice(0, 9) } : undefined}
+          <ForecastMap rail={rt ? { key: `${routes.byEvent[ev.id]}`, stations: routes.stations, segs: rt.segs, stops: rt.stops, bus: (routes.bus[ev.venue] ?? []).filter((b) => buses.some((x) => x.no === b.no)), busSel: bus?.no, labels: [...new Set([...rt.branches.slice(0, 3).flatMap((b) => [b.board, b.toward[0]]), ...rows.flatMap((p) => (rt.dongs[p.dong]?.station ? [rt.dongs[p.dong].station!] : []))])].slice(0, 9) } : undefined}
             areas={rows.map((p) => { const way = rt?.dongs[p.dong]; return { dong: p.dong, name: p.name, level: p.level, rank: p.rank, via: way?.mode, weight: m === "naive" ? undefined : Math.max(p.value, 0), note: m === "naive" || p.usual === undefined ? undefined : `${n(p.usual)}→${n(p.usual + p.value)}건` }; })} venue={{ ...VENUE_POS[ev.venue], name: ev.venue }} className="h-72 rounded-none sm:h-96 lg:h-full lg:min-h-[420px]" />
           <ol className="divide-y divide-line px-5">
             {rows.map((p) => {
@@ -126,8 +129,25 @@ export default function ForecastView({ events, forecasts, validation, audience, 
         </div>
         {m !== "naive" && (
           <div className="mt-3 grid gap-2 rounded-2xl bg-night-3 p-4 text-[13px] text-ink-2 sm:grid-cols-2">
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><b className="text-ink">지도</b><span className="flex items-center gap-1.5"><i className="num inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-ink text-[10px] font-bold not-italic text-white">1</i>번호에 올리거나 누르면 동네 이름과 건수</span><span className="flex items-center gap-1.5"><svg width="28" height="10" aria-hidden><line x1="0" y1="5" x2="19" y2="5" stroke="#e03131" strokeWidth="2.5" strokeDasharray="5 3" /><path d="M18 0.5l9 4.5-9 4.5z" fill="#e03131" /></svg>{rt ? "걸어서 가는 방향" : "관객이 향하는 방향"}</span>{rt && <span className="flex items-center gap-1.5"><svg width="30" height="10" aria-hidden><line x1="1" y1="5" x2="29" y2="5" stroke={LINE_COLOR[rt.branches[0]?.line ?? 5]} strokeWidth="6" strokeLinecap="round" /></svg>지하철 경로(굵을수록 많이 지나감, 흰 점선이 흐르는 쪽이 가는 방향)</span>}{rt && routes.bus[ev.venue]?.lines.length ? <span className="flex items-center gap-1.5"><svg width="26" height="10" aria-hidden><line x1="1" y1="5" x2="25" y2="5" stroke="#2f9e6b" strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" /></svg>공연장 앞을 지나는 시내버스 {routes.bus[ev.venue].routes.length}개 노선</span> : null}{STEPS.map(([, c, l]) => <span key={l} className="flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-[3px]" style={{ background: c }} />{l}</span>)}</p>
+            <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><b className="text-ink">지도</b><span className="flex items-center gap-1.5"><i className="num inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-ink text-[10px] font-bold not-italic text-white">1</i>번호에 올리거나 누르면 동네 이름과 건수</span><span className="flex items-center gap-1.5"><svg width="28" height="10" aria-hidden><line x1="0" y1="5" x2="19" y2="5" stroke="#e03131" strokeWidth="2.5" strokeDasharray="5 3" /><path d="M18 0.5l9 4.5-9 4.5z" fill="#e03131" /></svg>{rt ? "걸어서 가는 방향" : "관객이 향하는 방향"}</span>{rt && <span className="flex items-center gap-1.5"><svg width="30" height="10" aria-hidden><line x1="1" y1="5" x2="29" y2="5" stroke={LINE_COLOR[rt.branches[0]?.line ?? 5]} strokeWidth="6" strokeLinecap="round" /></svg>지하철 경로(굵을수록 많이 지나감, 흰 점선이 흐르는 쪽이 가는 방향)</span>}{buses.length > 0 && <span className="flex items-center gap-1.5"><svg width="26" height="10" aria-hidden><line x1="1" y1="5" x2="25" y2="5" stroke="#2f9e6b" strokeWidth="2" strokeDasharray="3 4" strokeLinecap="round" /></svg>공연장 앞에서 타는 시내버스</span>}{STEPS.map(([, c, l]) => <span key={l} className="flex items-center gap-1.5"><i className="inline-block h-3 w-4 rounded-[3px]" style={{ background: c }} />{l}</span>)}</p>
             <p className="flex flex-wrap items-center gap-x-3 gap-y-1"><b className="text-ink">막대</b><span className="flex items-center gap-1.5"><i className="inline-block h-3 w-5 rounded-full bg-[#c4cad3]" />평소(공연 없는 날)</span><span className="flex items-center gap-1.5"><i className="inline-block h-3 w-5 rounded-full bg-amber" />공연일에 늘어나는 만큼</span></p>
+          </div>
+        )}
+        {bus && (
+          <div className="mt-3 rounded-2xl bg-night-3 p-4">
+            <p className="text-[13px] font-bold text-ink">공연장 앞에서 타는 버스 <span className="font-medium text-ink-3">· {bus.stop} 정류장(공연장에서 걸어서 {bus.walkMin}분) · 번호를 누르면 지도에 노선이 굵게 보입니다</span></p>
+            <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="버스 노선">
+              {buses.map((b) => <button key={b.no} type="button" aria-pressed={b.no === bus.no} onClick={() => setBusPick(b.no)} className="num min-h-[40px] rounded-full bg-white px-3.5 text-[14px] font-extrabold text-ink aria-pressed:bg-[#2f9e6b] aria-pressed:text-white">{b.no}</button>)}
+            </div>
+            <ul className="mt-3 grid gap-1.5 sm:grid-cols-2">
+              {bus.dongs.map((d) => (
+                <li key={d.dong} className="flex items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 text-[14px]">
+                  <span><b>{d.name}</b><span className="num ml-1.5 text-[13px] text-ink-2">{d.stops}정거장</span></span>
+                  <span className="num text-[13px] font-bold text-navy">예상 이동 +{n(d.value)}건</span>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[12px] leading-5 text-ink-3">{bus.no}번이 15정거장 안에 서는 동네 가운데 예상 이동이 큰 곳입니다. 건수는 그 동네로 가는 전체 예상 이동이고, 이 버스를 탄 사람 수가 아닙니다.</p>
           </div>
         )}
         <p className="mt-2 text-[13px] leading-6 text-ink-3">{ev.venue}이 있는 동네에서 출발해 그 동네에 도착한 내국인 이동 건수입니다(서울시·KT 통신 데이터). {isPast ? "평소는 공연 없는 같은 요일 비교일의 중앙값입니다." : `2024년 ${ev.venue} 공연 ${f.trainEventIds.length}일의 평균으로 예보합니다.`} 이동 건수는 가게 손님 수와 다릅니다.{isPast && ev.venue !== "KSPO DOME" ? " 고척스카이돔은 참고 비교이며 채점 9일(KSPO DOME)에 넣지 않았습니다." : ""}</p>

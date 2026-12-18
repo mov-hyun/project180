@@ -82,28 +82,45 @@ def build():
     # 시내버스: 공연장 앞(600m 안) 정류소를 지나는 노선과 정류소 좌표(서울시 노선·정류장마스터 OA-21233·21230·21231, 경기버스정보)
     bus_path = CACHE / "bus.json"
     bus = json.loads(bus_path.read_text(encoding="utf-8")) if bus_path.exists() else {"venueRoutes": {}, "stops": []}
-    bus_lines, bus_dongs = {}, {}
+    bus_lines, bus_dongs, bus_meta = {}, {}, {}
     for vk, rts in bus["venueRoutes"].items():
         v = VENUES[vk]
-        lines, hit = [], defaultdict(set)
+        geo, hit, meta = [], defaultdict(set), []
         for r in rts:
-            run = []
-            for s in sorted(r["stops"], key=lambda s: s["seq"]):
-                if dist_m(v["lat"], v["lng"], s["lat"], s["lng"]) <= 7000:
+            stops = sorted(r["stops"], key=lambda s: s["seq"])
+            # 공연장 앞(600m 안) 정류소의 순번들: 그 뒤에 서는 정류소만 '타고 갈 수 있는 곳'으로 본다
+            vseq = [s["seq"] for s in stops if dist_m(v["lat"], v["lng"], s["lat"], s["lng"]) <= 600]
+            lines, run, reach, label = [], [], {}, None
+            for s in stops:
+                d = dist_m(v["lat"], v["lng"], s["lat"], s["lng"])
+                if d <= 7000:
                     run.append([round(s["lat"], 5), round(s["lng"], 5)])
-                    pt = Point(s["lng"], s["lat"])
-                    for c, poly in polys.items():
-                        if abs(cent[c][0] - s["lat"]) < 0.03 and abs(cent[c][1] - s["lng"]) < 0.03 and poly.contains(pt):
-                            hit[c].add(r["routeNo"])
-                            break
                 else:
                     if len(run) > 1:
                         lines.append(run)
                     run = []
+                before = [q for q in vseq if q < s["seq"]]
+                if not before:
+                    continue
+                n = s["seq"] - max(before)
+                if label is None and 1800 <= d <= 3500:
+                    label = [round(s["lat"], 5), round(s["lng"], 5)]
+                pt = Point(s["lng"], s["lat"])
+                for c, poly in polys.items():
+                    if abs(cent[c][0] - s["lat"]) < 0.03 and abs(cent[c][1] - s["lng"]) < 0.03 and poly.contains(pt):
+                        if n <= 15:
+                            hit[c].add(r["routeNo"])
+                        if n < reach.get(c, 999):
+                            reach[c] = n
+                        break
             if len(run) > 1:
                 lines.append(run)
-        bus_lines[v["name"]] = {"routes": sorted({r["routeNo"] for r in rts}), "lines": lines}
+            geo.append({"no": r["routeNo"], "lines": lines, "label": label})
+            meta.append({"no": r["routeNo"], "type": r.get("type") or "", "stop": r["nearStop"],
+                         "walkMin": round(walk_min(r["nearWalkM"])), "reach": reach})
+        bus_lines[v["name"]] = geo
         bus_dongs[v["name"]] = hit
+        bus_meta[v["name"]] = meta
 
     pred = read_json("_pred.json")
     events = {e["id"]: e for e in read_json("events.json")["events"]}
@@ -216,6 +233,13 @@ def build():
             "venue": v["name"],
             "total": {k: round(x) for k, x in tot.items()},
             "branches": sorted(branches, key=lambda x: -x["flow"]),
+            # 공연장 앞에서 타는 버스: 그 버스가 서는 동네 중 예상 이동이 큰 곳(정류장 수는 공연장 앞 정류소부터)
+            "bus": sorted(({"no": bm["no"], "type": bm["type"], "stop": bm["stop"], "walkMin": bm["walkMin"],
+                            "dongs": [{"dong": c, "name": names.get(c, (c, ""))[0], "stops": n, "value": round(p[c])}
+                                      for c, n in sorted(bm["reach"].items(), key=lambda kv: -p.get(kv[0], 0))
+                                      if p.get(c, 0) >= 5 and c != v["dong"] and n <= 15][:4]}
+                           for bm in bus_meta.get(v["name"], [])),
+                          key=lambda x: -sum(d["value"] for d in x["dongs"]))[:8],
             "segs": [[a, b, ln, round(f)] for (a, b, ln), f in sorted(seg.items(), key=lambda kv: -kv[1]) if f >= cut],
             "stops": {s: [round(passing.get(s, 0)), round(alight.get(s, 0))] for s in sorted(used)},
             "dongs": {c: d for c, d in dongs.items() if p[c] >= 15 and d["mode"] != "other"},
